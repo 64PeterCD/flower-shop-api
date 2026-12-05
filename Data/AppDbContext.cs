@@ -15,6 +15,10 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : DbContext(op
 
     public DbSet<User> Users => Set<User>();
 
+    public DbSet<ImportReceipt> ImportReceipts => Set<ImportReceipt>();
+
+    public DbSet<ImportLine> ImportLines => Set<ImportLine>();
+
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
         modelBuilder.Entity<Category>(entity =>
@@ -32,6 +36,8 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : DbContext(op
             entity.Property(p => p.Description).HasMaxLength(1000);
             entity.Property(p => p.Flowers).HasMaxLength(200);
             entity.Property(p => p.Price).HasPrecision(18, 0);
+            entity.Property(p => p.CostPrice).HasPrecision(18, 0);
+            entity.Property(p => p.Unit).HasMaxLength(20).HasDefaultValue("bó");
             entity.Property(p => p.PetalColor).HasMaxLength(7);
 
             // Không cho xóa danh mục còn sản phẩm.
@@ -83,6 +89,33 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : DbContext(op
 
             // Mỗi email chỉ có một tài khoản (email đã được chuẩn hóa về chữ thường trước khi lưu).
             entity.HasIndex(u => u.Email).IsUnique();
+        });
+
+        modelBuilder.Entity<ImportReceipt>(entity =>
+        {
+            entity.Property(r => r.Supplier).HasMaxLength(120);
+            entity.Property(r => r.Note).HasMaxLength(300);
+            entity.Ignore(r => r.Code);
+            entity.HasIndex(r => r.ImportDate);
+        });
+
+        modelBuilder.Entity<ImportLine>(entity =>
+        {
+            entity.Property(l => l.CostPrice).HasPrecision(18, 0);
+            entity.Property(l => l.SalePrice).HasPrecision(18, 0);
+            entity.Property(l => l.PreviousCostPrice).HasPrecision(18, 0);
+            entity.Property(l => l.PreviousSalePrice).HasPrecision(18, 0);
+
+            entity.HasOne<ImportReceipt>()
+                .WithMany(r => r.Lines)
+                .HasForeignKey(l => l.ReceiptId)
+                .OnDelete(DeleteBehavior.Cascade);
+
+            // Loại hoa đã có trong phiếu nhập thì không xóa được (mất lịch sử giá); hãy ẩn đi.
+            entity.HasOne(l => l.Product)
+                .WithMany()
+                .HasForeignKey(l => l.ProductId)
+                .OnDelete(DeleteBehavior.Restrict);
         });
 
         SeedData.Apply(modelBuilder);

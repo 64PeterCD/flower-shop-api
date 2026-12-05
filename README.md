@@ -3,7 +3,16 @@
 Bài thực hành 2 và 3 môn Lập trình web (INT1334): **ASP.NET Core Web API + EF Core + PostgreSQL**, có đăng ký / đăng nhập bằng JWT, phục vụ front-end React ở project `flower-shop-manager`.
 
 - .NET 10, controllers (`Controllers/`), EF Core 10 với provider Npgsql (PostgreSQL).
-- Dữ liệu: danh mục, sản phẩm, đơn hàng (kèm dòng hàng), người dùng.
+- Dữ liệu: danh mục, sản phẩm (đơn vị bán, giá bán, giá nhập gần nhất), phiếu nhập hoa (lịch sử giá), đơn hàng, người dùng.
+
+## Hai đối tượng sử dụng
+
+| Ai | Đăng nhập | Thấy gì |
+|---|---|---|
+| Khách hàng và nhân viên | Không | Sản phẩm và **giá bán** (`/api/products`, bảng giá) |
+| Chủ shop (Admin) | Có | Thêm **giá nhập**, phiếu nhập, lịch sử giá, lãi, đơn hàng |
+
+Giá nhập chỉ nằm trong `InventoryItemDto`, `PriceHistoryDto`, `ImportReceiptDto` của các controller `[Authorize(Roles = Admin)]`; `ProductDto` công khai không có trường này, nên không lộ dù ai đó gọi thẳng API.
 
 ## Chạy API
 
@@ -39,6 +48,14 @@ Cần .NET SDK 10 và PostgreSQL (mặc định `localhost:5432`).
 
    API ở `http://localhost:5080`, tài liệu thử API (Swagger UI) ở `http://localhost:5080/swagger`. File `FlowerShop.Api.http` có sẵn các request mẫu, kể cả đăng ký / đăng nhập và gọi endpoint cần token.
 
+### Dùng trên điện thoại trong cùng Wi-Fi (tại shop)
+
+```bash
+dotnet run --launch-profile lan
+```
+
+Profile `lan` lắng nghe mọi địa chỉ của máy và cho phép front-end mở bằng IP mạng nội bộ (cổng 3000) gọi API. Chạy front-end bằng `npm run dev:lan`, rồi trên điện thoại mở `http://<IP-của-máy>:3000`. Windows có thể hỏi cho phép qua tường lửa: chỉ cho phép mạng **riêng tư**. Đây là chạy trong nhà / trong shop qua HTTP, không dùng trên Wi-Fi công cộng; muốn dùng mọi nơi cần đưa lên hosting có HTTPS.
+
 ## Các endpoint
 
 | Method | URL | Chức năng | Quyền | Mã trả về |
@@ -52,6 +69,11 @@ Cần .NET SDK 10 và PostgreSQL (mặc định `localhost:5432`).
 | POST | `/api/products` | Thêm sản phẩm | Admin | 201, 400, 401, 403 |
 | PUT | `/api/products/{id}` | Sửa sản phẩm (gửi đủ trường) | Admin | 200, 400, 401, 403, 404 |
 | DELETE | `/api/products/{id}` | Xóa sản phẩm chưa từng được đặt | Admin | 204, 401, 403, 404, 409 |
+| GET | `/api/inventory` | Mọi mặt hàng kèm giá nhập, ngày nhập cuối (kể cả mặt hàng ẩn) | Admin | 200, 401, 403 |
+| GET | `/api/inventory/{id}/history` | Lịch sử giá nhập / giá bán | Admin | 200, 401, 403, 404 |
+| GET | `/api/imports`, `/api/imports/{id}` | Phiếu nhập | Admin | 200, 401, 403, 404 |
+| POST | `/api/imports` | Ghi đợt hoa về: cộng tồn kho, cập nhật giá nhập / giá bán | Admin | 201, 400, 401, 403 |
+| DELETE | `/api/imports/{id}` | Hủy phiếu nhập nhầm (chỉ phiếu mới nhất của các loại hoa đó, hàng chưa bán bớt) | Admin | 204, 401, 403, 404, 409 |
 | POST | `/api/orders` | Khách đặt hoa (không cần đăng nhập), trừ tồn kho trong transaction | Mở | 201, 400, 409 |
 | GET | `/api/orders?status=` | Danh sách đơn, mới nhất trước | Admin | 200, 401, 403 |
 | GET | `/api/orders/{id}` | Chi tiết đơn | Admin | 200, 401, 403, 404 |
@@ -62,7 +84,10 @@ Quy tắc đáng chú ý:
 - Lỗi trả theo chuẩn **ProblemDetails** (`title`, `detail`); lỗi nhập liệu trả 400 kèm `errors` theo từng trường.
 - `401` = chưa đăng nhập hoặc token sai / hết hạn; `403` = đã đăng nhập nhưng không phải Admin.
 - Đơn ở trạng thái `Completed` / `Cancelled` không sửa được nữa (409); chỉ xóa được đơn `Cancelled`.
-- Không xóa được sản phẩm đã nằm trong đơn (409). Muốn ngừng bán thì đặt tồn kho về 0.
+- Không xóa được sản phẩm đã nằm trong đơn hoặc đã nhập hàng (409); hãy **ẩn** nó (`isHidden`) để khỏi hiện trên bảng giá mà vẫn giữ lịch sử.
+- Mỗi sản phẩm có đơn vị bán `unit`: cành, bó, giỏ, hộp, kệ, chậu (`ShopRules.Units`).
+- Dòng phiếu nhập có `quantity = 0` nghĩa là chỉ đổi giá. Sửa giá bán trực tiếp (`PUT /api/products/{id}`) cũng tự ghi một phiếu như vậy, nên lịch sử giá luôn đầy đủ.
+- Phiếu nhập cộng tồn bằng `UPDATE ... SET Stock = Stock + n`, không ghi đè lượng khách vừa đặt.
 - Trừ kho bằng một câu `UPDATE ... WHERE Stock >= số lượng` nên hai khách đặt cùng lúc không làm kho bị âm.
 
 ## Đăng ký, đăng nhập và phân quyền (lab 3)
@@ -108,10 +133,10 @@ dotnet ef migrations script -o init.sql   # xuất ra SQL thuần để xem ho�
 ## Cấu trúc
 
 ```
-Controllers/   AuthController, CategoriesController, ProductsController, OrdersController
-Models/        Category, Product, Order (+ OrderItem, OrderStatus), User, ShopRules
+Controllers/   AuthController, CategoriesController, ProductsController, OrdersController, ImportsController, InventoryController
+Models/        Category, Product, ImportReceipt (+ ImportLine), Order (+ OrderItem, OrderStatus), User, ShopRules
 Dtos/          dữ liệu vào/ra của API (kèm kiểm tra bằng DataAnnotations)
-Services/      TokenService (tạo JWT), JwtSettings
+Services/      TokenService (tạo JWT), PriceBook (ghi phiếu, cập nhật giá), LocalNetwork (CORS mạng nội bộ)
 Data/          AppDbContext, SeedData
 Migrations/    sinh bởi dotnet ef
 Program.cs     đăng ký DbContext, controllers, JWT, CORS, Swagger
@@ -119,4 +144,4 @@ Program.cs     đăng ký DbContext, controllers, JWT, CORS, Swagger
 
 ## Chưa có
 
-Giới hạn số lần đăng nhập sai, quên / đổi mật khẩu, xác minh email, danh sách đơn riêng của từng khách, phân trang, kiểm thử tự động.
+Ghi nhận bán tại quầy (nên tồn kho chỉ trừ khi đặt online), giới hạn số lần đăng nhập sai, quên / đổi mật khẩu, xác minh email, danh sách đơn riêng của từng khách, phân trang, kiểm thử tự động, đưa lên hosting.

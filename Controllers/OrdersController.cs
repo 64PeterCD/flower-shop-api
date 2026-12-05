@@ -56,7 +56,7 @@ public partial class OrdersController(AppDbContext db) : ControllerBase
             .ToList();
 
         var ids = lines.Select(line => line.ProductId).ToList();
-        var products = await db.Products.Where(p => ids.Contains(p.Id)).ToDictionaryAsync(p => p.Id);
+        var products = await db.Products.Where(p => ids.Contains(p.Id) && !p.IsHidden).ToDictionaryAsync(p => p.Id);
 
         foreach (var line in lines.Where(line => !products.ContainsKey(line.ProductId)))
             ModelState.AddModelError(nameof(request.Items), $"Sản phẩm mã {line.ProductId} không tồn tại.");

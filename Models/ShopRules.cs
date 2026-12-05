@@ -14,6 +14,9 @@ public static class ShopRules
         "19:00 – 21:00",
     ];
 
+    /// <summary>Các đơn vị bán (khớp danh sách ở front-end).</summary>
+    public static readonly string[] Units = ["cành", "bó", "giỏ", "hộp", "kệ", "chậu"];
+
     /// <summary>Ngày hôm nay theo giờ Việt Nam (UTC+7, không có giờ mùa hè).</summary>
     public static DateOnly TodayInVietnam => DateOnly.FromDateTime(DateTime.UtcNow.AddHours(7));
 }

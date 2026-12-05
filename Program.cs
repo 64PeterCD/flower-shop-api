@@ -23,6 +23,7 @@ builder.Services.AddOpenApi();
 // 4. Xác thực bằng JWT (Authorization: Bearer <token>) và phân quyền theo vai trò.
 //    Cấu hình JWT đọc lười (lúc có request đầu tiên) để các lệnh `dotnet ef` vẫn chạy khi chưa đặt Jwt:Key.
 builder.Services.AddScoped<TokenService>();
+builder.Services.AddScoped<PriceBook>();
 builder.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme).AddJwtBearer();
 builder.Services.AddOptions<JwtBearerOptions>(JwtBearerDefaults.AuthenticationScheme)
     .Configure<IConfiguration>((options, config) =>
@@ -46,9 +47,14 @@ builder.Services.AddOptions<JwtBearerOptions>(JwtBearerDefaults.AuthenticationSc
 builder.Services.AddAuthorization();
 
 // 5. CORS: cho phép front-end (React/Vite) ở địa chỉ khác gọi API từ trình duyệt.
+//    Khi chạy ở máy shop (Development) còn cho phép điện thoại cùng Wi-Fi mở front-end bằng IP mạng nội bộ.
 var allowedOrigins = builder.Configuration.GetSection("Cors:AllowedOrigins").Get<string[]>() ?? [];
+var allowLan = builder.Environment.IsDevelopment() && builder.Configuration.GetValue("Cors:AllowLocalNetwork", false);
 builder.Services.AddCors(options =>
-    options.AddPolicy("Frontend", policy => policy.WithOrigins(allowedOrigins).AllowAnyHeader().AllowAnyMethod()));
+    options.AddPolicy("Frontend", policy => policy
+        .SetIsOriginAllowed(origin => allowedOrigins.Contains(origin) || (allowLan && LocalNetwork.IsFrontendOrigin(origin)))
+        .AllowAnyHeader()
+        .AllowAnyMethod()));
 
 var app = builder.Build();
 

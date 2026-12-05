@@ -49,6 +49,7 @@ Content-Type: application/json
 {
   "name": "Bó cúc họa mi",
   "categoryId": 1,
+  "unit": "bó",
   "price": 320000,
   "stock": 10,
   "flowers": "Cúc họa mi, lá bạc",
@@ -65,6 +66,7 @@ Content-Type: application/json
 {
   "name": "Bó cúc họa mi",
   "categoryId": 1,
+  "unit": "bó",
   "price": 350000,
   "stock": 8,
   "flowers": "Cúc họa mi, lá bạc",
@@ -115,4 +117,33 @@ Content-Type: application/json
 
 ### DELETE xóa đơn (Admin; chỉ xóa được đơn đã hủy, ví dụ đơn id 2)
 DELETE {{host}}/api/orders/2
+Authorization: Bearer {{token}}
+
+### ---------- NHẬP HOA, GIÁ NHẬP (Admin) ----------
+
+### GET kho kèm giá nhập
+GET {{host}}/api/inventory
+Authorization: Bearer {{token}}
+
+### GET lịch sử giá của một mặt hàng
+GET {{host}}/api/inventory/101/history
+Authorization: Bearer {{token}}
+
+### POST ghi đợt hoa về (quantity 0 = chỉ đổi giá)
+POST {{host}}/api/imports
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{
+  "importDate": "2026-12-05",
+  "supplier": "Chợ hoa",
+  "lines": [ { "productId": 101, "quantity": 200, "costPrice": 5000, "salePrice": 10000 } ]
+}
+
+### GET các phiếu nhập
+GET {{host}}/api/imports
+Authorization: Bearer {{token}}
+
+### DELETE hủy phiếu nhập nhầm (đổi 1 thành id phiếu)
+DELETE {{host}}/api/imports/1
 Authorization: Bearer {{token}}

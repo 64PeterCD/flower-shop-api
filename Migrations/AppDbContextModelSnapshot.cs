@@ -89,7 +89,86 @@ namespace FlowerShop.Api.Migrations
                             Name = "Hoa cưới",
                             PetalColor = "#e9c9d2",
                             Slug = "hoa-cuoi"
+                        },
+                        new
+                        {
+                            Id = 5,
+                            Description = "Mua lẻ từng cành, tự phối theo ý mình.",
+                            Name = "Hoa cành",
+                            PetalColor = "#e05a7a",
+                            Slug = "hoa-canh"
                         });
+                });
+
+            modelBuilder.Entity("FlowerShop.Api.Models.ImportLine", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
+
+                    b.Property<decimal?>("CostPrice")
+                        .HasPrecision(18)
+                        .HasColumnType("numeric(18,0)");
+
+                    b.Property<decimal?>("PreviousCostPrice")
+                        .HasPrecision(18)
+                        .HasColumnType("numeric(18,0)");
+
+                    b.Property<decimal>("PreviousSalePrice")
+                        .HasPrecision(18)
+                        .HasColumnType("numeric(18,0)");
+
+                    b.Property<int>("ProductId")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("Quantity")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("ReceiptId")
+                        .HasColumnType("integer");
+
+                    b.Property<decimal>("SalePrice")
+                        .HasPrecision(18)
+                        .HasColumnType("numeric(18,0)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ProductId");
+
+                    b.HasIndex("ReceiptId");
+
+                    b.ToTable("ImportLines");
+                });
+
+            modelBuilder.Entity("FlowerShop.Api.Models.ImportReceipt", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<DateOnly>("ImportDate")
+                        .HasColumnType("date");
+
+                    b.Property<string>("Note")
+                        .HasMaxLength(300)
+                        .HasColumnType("character varying(300)");
+
+                    b.Property<string>("Supplier")
+                        .HasMaxLength(120)
+                        .HasColumnType("character varying(120)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ImportDate");
+
+                    b.ToTable("ImportReceipts");
                 });
 
             modelBuilder.Entity("FlowerShop.Api.Models.Order", b =>
@@ -328,6 +407,10 @@ namespace FlowerShop.Api.Migrations
                     b.Property<int>("CategoryId")
                         .HasColumnType("integer");
 
+                    b.Property<decimal?>("CostPrice")
+                        .HasPrecision(18)
+                        .HasColumnType("numeric(18,0)");
+
                     b.Property<string>("Description")
                         .IsRequired()
                         .HasMaxLength(1000)
@@ -340,6 +423,9 @@ namespace FlowerShop.Api.Migrations
                         .IsRequired()
                         .HasMaxLength(200)
                         .HasColumnType("character varying(200)");
+
+                    b.Property<bool>("IsHidden")
+                        .HasColumnType("boolean");
 
                     b.Property<string>("Name")
                         .IsRequired()
@@ -355,8 +441,18 @@ namespace FlowerShop.Api.Migrations
                         .HasPrecision(18)
                         .HasColumnType("numeric(18,0)");
 
+                    b.Property<DateTime?>("PriceUpdatedAt")
+                        .HasColumnType("timestamp with time zone");
+
                     b.Property<int>("Stock")
                         .HasColumnType("integer");
+
+                    b.Property<string>("Unit")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
+                        .HasDefaultValue("bó");
 
                     b.HasKey("Id");
 
@@ -372,10 +468,12 @@ namespace FlowerShop.Api.Migrations
                             Description = "Mười một bông hồng đỏ gói giấy kraft, thích hợp tặng người thương nhân dịp kỷ niệm hoặc Valentine.",
                             Featured = true,
                             Flowers = "Hồng đỏ Ecuador, baby trắng, lá bạc",
+                            IsHidden = false,
                             Name = "Bó hồng đỏ Tình Yêu",
                             PetalColor = "#c2274b",
                             Price = 450000m,
-                            Stock = 12
+                            Stock = 12,
+                            Unit = "bó"
                         },
                         new
                         {
@@ -384,10 +482,12 @@ namespace FlowerShop.Api.Migrations
                             Description = "Sắc vàng rực rỡ mang năng lượng tích cực, hợp tặng bạn bè, đồng nghiệp hoặc chúc mừng tốt nghiệp.",
                             Featured = true,
                             Flowers = "Hướng dương, cúc tana, lá bạc",
+                            IsHidden = false,
                             Name = "Bó hướng dương Nắng Sớm",
                             PetalColor = "#f2b01e",
                             Price = 380000m,
-                            Stock = 8
+                            Stock = 8,
+                            Unit = "bó"
                         },
                         new
                         {
@@ -396,10 +496,12 @@ namespace FlowerShop.Api.Migrations
                             Description = "Tulip nhập theo mùa, tông hồng phấn dịu dàng. Số lượng có hạn mỗi tuần.",
                             Featured = true,
                             Flowers = "Tulip hồng, hoa mận, lá eucalyptus",
+                            IsHidden = false,
                             Name = "Bó tulip Hồng Pastel",
                             PetalColor = "#f09ab5",
                             Price = 520000m,
-                            Stock = 4
+                            Stock = 4,
+                            Unit = "bó"
                         },
                         new
                         {
@@ -408,10 +510,12 @@ namespace FlowerShop.Api.Migrations
                             Description = "Giỏ mây cắm sẵn với cẩm tú cầu đầy đặn, thêm thiệp viết tay theo yêu cầu.",
                             Featured = true,
                             Flowers = "Cẩm tú cầu xanh, hồng phấn, cúc mẫu đơn",
+                            IsHidden = false,
                             Name = "Giỏ hoa Cẩm Tú Cầu",
                             PetalColor = "#8fa8e8",
                             Price = 650000m,
-                            Stock = 6
+                            Stock = 6,
+                            Unit = "giỏ"
                         },
                         new
                         {
@@ -420,10 +524,12 @@ namespace FlowerShop.Api.Migrations
                             Description = "Hộp tròn cắm hoa tươi nhiều tầng màu, gọn nhẹ, dễ mang đi tặng.",
                             Featured = false,
                             Flowers = "Hồng spray, cát tường, hoa lan tỏi",
+                            IsHidden = false,
                             Name = "Hộp hoa Mùa Xuân",
                             PetalColor = "#e58bb8",
                             Price = 590000m,
-                            Stock = 3
+                            Stock = 3,
+                            Unit = "hộp"
                         },
                         new
                         {
@@ -432,10 +538,12 @@ namespace FlowerShop.Api.Migrations
                             Description = "Kệ hoa hai tầng cao 1,6 m chúc mừng khai trương. Giao và dựng tại cửa hàng.",
                             Featured = false,
                             Flowers = "Đồng tiền cam, hồng vàng, lan vũ nữ",
+                            IsHidden = false,
                             Name = "Kệ hoa Phát Tài",
                             PetalColor = "#ee8a33",
                             Price = 1200000m,
-                            Stock = 5
+                            Stock = 5,
+                            Unit = "kệ"
                         },
                         new
                         {
@@ -444,10 +552,12 @@ namespace FlowerShop.Api.Migrations
                             Description = "Kệ hoa lớn tông đỏ – vàng, cao 1,8 m, phù hợp lễ khai trương, kỷ niệm thành lập.",
                             Featured = false,
                             Flowers = "Hồng đỏ, lay ơn, hướng dương, lá phát tài",
+                            IsHidden = false,
                             Name = "Kệ hoa Thành Công",
                             PetalColor = "#d63f3f",
                             Price = 1500000m,
-                            Stock = 2
+                            Stock = 2,
+                            Unit = "kệ"
                         },
                         new
                         {
@@ -456,10 +566,108 @@ namespace FlowerShop.Api.Migrations
                             Description = "Bó hoa cưới tông trắng kem, kèm hoa cài áo cho chú rể. Hẹn thử trước 3 ngày.",
                             Featured = false,
                             Flowers = "Hồng trắng, lan Mokara, baby, lá bạc",
+                            IsHidden = false,
                             Name = "Hoa cầm tay Thiên Thần",
                             PetalColor = "#efd9de",
                             Price = 850000m,
-                            Stock = 7
+                            Stock = 7,
+                            Unit = "bó"
+                        },
+                        new
+                        {
+                            Id = 101,
+                            CategoryId = 5,
+                            CostPrice = 7000m,
+                            Description = "Hoa hồng đỏ thân dài, cánh dày, nở bền.",
+                            Featured = false,
+                            Flowers = "Hồng đỏ",
+                            IsHidden = false,
+                            Name = "Hồng đỏ Đà Lạt",
+                            PetalColor = "#c2274b",
+                            Price = 12000m,
+                            PriceUpdatedAt = new DateTime(2026, 12, 5, 0, 0, 0, 0, DateTimeKind.Utc),
+                            Stock = 120,
+                            Unit = "cành"
+                        },
+                        new
+                        {
+                            Id = 102,
+                            CategoryId = 5,
+                            CostPrice = 8000m,
+                            Description = "Sắc kem nhẹ nhàng, hợp phối bó cưới.",
+                            Featured = false,
+                            Flowers = "Hồng kem",
+                            IsHidden = false,
+                            Name = "Hồng kem",
+                            PetalColor = "#f0d9bd",
+                            Price = 14000m,
+                            PriceUpdatedAt = new DateTime(2026, 12, 5, 0, 0, 0, 0, DateTimeKind.Utc),
+                            Stock = 80,
+                            Unit = "cành"
+                        },
+                        new
+                        {
+                            Id = 103,
+                            CategoryId = 5,
+                            CostPrice = 9000m,
+                            Description = "Bông tròn đầy, giữ tươi lâu.",
+                            Featured = false,
+                            Flowers = "Cúc mẫu đơn",
+                            IsHidden = false,
+                            Name = "Cúc mẫu đơn trắng",
+                            PetalColor = "#ece8dc",
+                            Price = 15000m,
+                            PriceUpdatedAt = new DateTime(2026, 12, 5, 0, 0, 0, 0, DateTimeKind.Utc),
+                            Stock = 60,
+                            Unit = "cành"
+                        },
+                        new
+                        {
+                            Id = 104,
+                            CategoryId = 5,
+                            CostPrice = 15000m,
+                            Description = "Bông lớn, rực rỡ, một cành đã đẹp.",
+                            Featured = false,
+                            Flowers = "Hướng dương",
+                            IsHidden = false,
+                            Name = "Hướng dương",
+                            PetalColor = "#f2b01e",
+                            Price = 25000m,
+                            PriceUpdatedAt = new DateTime(2026, 12, 5, 0, 0, 0, 0, DateTimeKind.Utc),
+                            Stock = 40,
+                            Unit = "cành"
+                        },
+                        new
+                        {
+                            Id = 105,
+                            CategoryId = 5,
+                            CostPrice = 24000m,
+                            Description = "Tulip nhập theo mùa, số lượng ít.",
+                            Featured = false,
+                            Flowers = "Tulip",
+                            IsHidden = false,
+                            Name = "Tulip hồng",
+                            PetalColor = "#f09ab5",
+                            Price = 35000m,
+                            PriceUpdatedAt = new DateTime(2026, 12, 5, 0, 0, 0, 0, DateTimeKind.Utc),
+                            Stock = 30,
+                            Unit = "cành"
+                        },
+                        new
+                        {
+                            Id = 106,
+                            CategoryId = 5,
+                            CostPrice = 26000m,
+                            Description = "Một cành là một chùm hoa lớn.",
+                            Featured = false,
+                            Flowers = "Cẩm tú cầu xanh",
+                            IsHidden = false,
+                            Name = "Cẩm tú cầu xanh",
+                            PetalColor = "#8fa8e8",
+                            Price = 40000m,
+                            PriceUpdatedAt = new DateTime(2026, 12, 5, 0, 0, 0, 0, DateTimeKind.Utc),
+                            Stock = 25,
+                            Unit = "cành"
                         });
                 });
 
@@ -497,6 +705,23 @@ namespace FlowerShop.Api.Migrations
                     b.ToTable("Users");
                 });
 
+            modelBuilder.Entity("FlowerShop.Api.Models.ImportLine", b =>
+                {
+                    b.HasOne("FlowerShop.Api.Models.Product", "Product")
+                        .WithMany()
+                        .HasForeignKey("ProductId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("FlowerShop.Api.Models.ImportReceipt", null)
+                        .WithMany("Lines")
+                        .HasForeignKey("ReceiptId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Product");
+                });
+
             modelBuilder.Entity("FlowerShop.Api.Models.OrderItem", b =>
                 {
                     b.HasOne("FlowerShop.Api.Models.Order", null)
@@ -528,6 +753,11 @@ namespace FlowerShop.Api.Migrations
             modelBuilder.Entity("FlowerShop.Api.Models.Category", b =>
                 {
                     b.Navigation("Products");
+                });
+
+            modelBuilder.Entity("FlowerShop.Api.Models.ImportReceipt", b =>
+                {
+                    b.Navigation("Lines");
                 });
 
             modelBuilder.Entity("FlowerShop.Api.Models.Order", b =>

@@ -15,7 +15,7 @@ public class ProductsController(AppDbContext db) : ControllerBase
     [HttpGet]
     public async Task<ActionResult<List<ProductDto>>> GetAll([FromQuery] string? category, [FromQuery] string? search, [FromQuery] bool? featured)
     {
-        var query = db.Products.AsNoTracking().Include(p => p.Category).AsQueryable();
+        var query = db.Products.AsNoTracking().Include(p => p.Category).Where(p => !p.IsHidden);
 
         if (!string.IsNullOrWhiteSpace(category))
             query = query.Where(p => p.Category.Slug == category);
@@ -38,7 +38,12 @@ public class ProductsController(AppDbContext db) : ControllerBase
     public async Task<ActionResult<ProductDto>> GetById(int id)
     {
         var product = await db.Products.AsNoTracking().Include(p => p.Category).FirstOrDefaultAsync(p => p.Id == id);
-        return product is null ? ProductNotFound(id) : ProductDto.From(product);
+
+        // Mặt hàng đang ẩn chỉ chủ shop xem được; với người khác coi như không có.
+        if (product is null || (product.IsHidden && !User.IsInRole(UserRoles.Admin)))
+            return ProductNotFound(id);
+
+        return ProductDto.From(product);
     }
 
     /// <summary>POST /api/products — thêm sản phẩm mới, trả 201 Created. Chỉ Admin.</summary>
@@ -49,7 +54,10 @@ public class ProductsController(AppDbContext db) : ControllerBase
         if (!await db.Categories.AnyAsync(c => c.Id == request.CategoryId))
             return CategoryInvalid();
 
-        var product = new Product();
+        if (!ShopRules.Units.Contains(request.Unit))
+            return UnitInvalid();
+
+        var product = new Product { PriceUpdatedAt = DateTime.UtcNow };
         request.ApplyTo(product);
         db.Products.Add(product);
         await db.SaveChangesAsync();
@@ -70,7 +78,35 @@ public class ProductsController(AppDbContext db) : ControllerBase
         if (!await db.Categories.AnyAsync(c => c.Id == request.CategoryId))
             return CategoryInvalid();
 
+        if (!ShopRules.Units.Contains(request.Unit))
+            return UnitInvalid();
+
+        var previousPrice = product.Price;
         request.ApplyTo(product);
+
+        // Sửa giá bán trực tiếp cũng được ghi vào lịch sử giá (phiếu số lượng 0).
+        if (product.Price != previousPrice)
+        {
+            product.PriceUpdatedAt = DateTime.UtcNow;
+            db.ImportReceipts.Add(new ImportReceipt
+            {
+                ImportDate = ShopRules.TodayInVietnam,
+                Note = "Sửa giá trực tiếp",
+                Lines =
+                [
+                    new ImportLine
+                    {
+                        ProductId = product.Id,
+                        Quantity = 0,
+                        CostPrice = product.CostPrice,
+                        SalePrice = product.Price,
+                        PreviousSalePrice = previousPrice,
+                        PreviousCostPrice = product.CostPrice,
+                    },
+                ],
+            });
+        }
+
         await db.SaveChangesAsync();
 
         await db.Entry(product).Reference(p => p.Category).LoadAsync();
@@ -91,10 +127,24 @@ public class ProductsController(AppDbContext db) : ControllerBase
             return Problem(
                 statusCode: StatusCodes.Status409Conflict,
                 title: "Không thể xóa sản phẩm",
-                detail: "Sản phẩm đã nằm trong đơn hàng nên không xóa được. Hãy đặt tồn kho về 0 nếu muốn ngừng bán.");
+                detail: "Sản phẩm đã nằm trong đơn hàng nên không xóa được. Hãy chọn \"Ẩn\" nếu muốn ngừng bán.");
         }
 
+        if (await db.ImportLines.AnyAsync(l => l.ProductId == id && l.Quantity > 0))
+        {
+            return Problem(
+                statusCode: StatusCodes.Status409Conflict,
+                title: "Không thể xóa sản phẩm",
+                detail: "Sản phẩm đã có trong phiếu nhập nên không xóa được (giữ lịch sử giá). Hãy chọn \"Ẩn\" nếu muốn ngừng bán.");
+        }
+
+        // Các dòng chỉnh giá (số lượng 0) bị xóa cùng sản phẩm; phiếu rỗng thì xóa luôn.
+        var priceLines = await db.ImportLines.Where(l => l.ProductId == id).ToListAsync();
+        var receiptIds = priceLines.Select(l => l.ReceiptId).ToList();
+        db.ImportLines.RemoveRange(priceLines);
         db.Products.Remove(product);
+        await db.SaveChangesAsync();
+        db.ImportReceipts.RemoveRange(await db.ImportReceipts.Where(r => receiptIds.Contains(r.Id) && r.Lines.Count == 0).ToListAsync());
         await db.SaveChangesAsync();
         return NoContent();
     }
@@ -103,6 +153,12 @@ public class ProductsController(AppDbContext db) : ControllerBase
         statusCode: StatusCodes.Status404NotFound,
         title: "Không tìm thấy sản phẩm",
         detail: $"Không có sản phẩm nào với mã {id}.");
+
+    private ActionResult UnitInvalid()
+    {
+        ModelState.AddModelError(nameof(ProductRequest.Unit), $"Đơn vị bán phải là một trong: {string.Join(", ", ShopRules.Units)}.");
+        return ValidationProblem(ModelState);
+    }
 
     private ActionResult CategoryInvalid()
     {
