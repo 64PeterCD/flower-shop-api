@@ -1,120 +1,172 @@
 using FlowerShop.Api.Data;
 using FlowerShop.Api.Dtos;
 using FlowerShop.Api.Models;
+using FlowerShop.Api.Services;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 
 namespace FlowerShop.Api.Controllers;
 
+/// <summary>Quản lý hoa và giá (có giá nhập) — chỉ chủ shop. Khách xem bảng giá qua GET /api/menu.</summary>
 [ApiController]
 [Route("api/[controller]")]
-public class ProductsController(AppDbContext db) : ControllerBase
+[Authorize(Roles = UserRoles.Admin)]
+public class ProductsController(AppDbContext db, PriceBook priceBook, ImageStore images) : ControllerBase
 {
-    /// <summary>GET /api/products?category=hoa-bo&amp;search=hong&amp;featured=true — danh sách, có lọc.</summary>
+    /// <summary>GET /api/products — mọi loại hoa (kể cả ngừng bán) kèm giá nhập và ngày hoa về gần nhất.</summary>
     [HttpGet]
-    public async Task<ActionResult<List<ProductDto>>> GetAll([FromQuery] string? category, [FromQuery] string? search, [FromQuery] bool? featured)
+    public async Task<ActionResult<List<ProductAdminDto>>> GetAll()
     {
-        var query = db.Products.AsNoTracking().Include(p => p.Category).Where(p => !p.IsHidden);
-
-        if (!string.IsNullOrWhiteSpace(category))
-            query = query.Where(p => p.Category.Slug == category);
-
-        if (!string.IsNullOrWhiteSpace(search))
-        {
-            var keyword = search.Trim().ToLower();
-            query = query.Where(p => p.Name.ToLower().Contains(keyword));
-        }
-
-        if (featured is not null)
-            query = query.Where(p => p.Featured == featured);
-
-        var products = await query.OrderBy(p => p.Id).ToListAsync();
-        return products.Select(ProductDto.From).ToList();
+        var products = await Query().OrderBy(p => p.CategoryId).ThenBy(p => p.Name).ToListAsync();
+        var lastImports = await LastImportDatesAsync();
+        return products.Select(p => ProductAdminDto.From(p, lastImports.GetValueOrDefault(p.Id))).ToList();
     }
 
-    /// <summary>GET /api/products/{id} — chi tiết một sản phẩm.</summary>
+    /// <summary>GET /api/products/{id}</summary>
     [HttpGet("{id:int}")]
-    public async Task<ActionResult<ProductDto>> GetById(int id)
+    public async Task<ActionResult<ProductAdminDto>> GetById(int id)
     {
-        var product = await db.Products.AsNoTracking().Include(p => p.Category).FirstOrDefaultAsync(p => p.Id == id);
-
-        // Mặt hàng đang ẩn chỉ chủ shop xem được; với người khác coi như không có.
-        if (product is null || (product.IsHidden && !User.IsInRole(UserRoles.Admin)))
-            return ProductNotFound(id);
-
-        return ProductDto.From(product);
-    }
-
-    /// <summary>POST /api/products — thêm sản phẩm mới, trả 201 Created. Chỉ Admin.</summary>
-    [Authorize(Roles = UserRoles.Admin)]
-    [HttpPost]
-    public async Task<ActionResult<ProductDto>> Create(ProductRequest request)
-    {
-        if (!await db.Categories.AnyAsync(c => c.Id == request.CategoryId))
-            return CategoryInvalid();
-
-        if (!ShopRules.Units.Contains(request.Unit))
-            return UnitInvalid();
-
-        var product = new Product { PriceUpdatedAt = DateTime.UtcNow };
-        request.ApplyTo(product);
-        db.Products.Add(product);
-        await db.SaveChangesAsync();
-
-        await db.Entry(product).Reference(p => p.Category).LoadAsync();
-        return CreatedAtAction(nameof(GetById), new { id = product.Id }, ProductDto.From(product));
-    }
-
-    /// <summary>PUT /api/products/{id} — thay toàn bộ thông tin sản phẩm. Chỉ Admin.</summary>
-    [Authorize(Roles = UserRoles.Admin)]
-    [HttpPut("{id:int}")]
-    public async Task<ActionResult<ProductDto>> Update(int id, ProductRequest request)
-    {
-        var product = await db.Products.FindAsync(id);
+        var product = await Query().FirstOrDefaultAsync(p => p.Id == id);
         if (product is null)
             return ProductNotFound(id);
 
-        if (!await db.Categories.AnyAsync(c => c.Id == request.CategoryId))
-            return CategoryInvalid();
+        var lastImports = await LastImportDatesAsync(id);
+        return ProductAdminDto.From(product, lastImports.GetValueOrDefault(id));
+    }
 
-        if (!ShopRules.Units.Contains(request.Unit))
-            return UnitInvalid();
+    /// <summary>POST /api/products — thêm loại hoa cùng các cách bán (cành, bó...).</summary>
+    [HttpPost]
+    public async Task<ActionResult<ProductAdminDto>> Create(ProductRequest request)
+    {
+        await ValidateAsync(request, existing: null);
+        if (!ModelState.IsValid)
+            return ValidationProblem(ModelState);
 
-        var previousPrice = product.Price;
-        request.ApplyTo(product);
-
-        // Sửa giá bán trực tiếp cũng được ghi vào lịch sử giá (phiếu số lượng 0).
-        if (product.Price != previousPrice)
+        var now = DateTime.UtcNow;
+        var product = new Product();
+        ApplyFields(request, product);
+        product.Options = request.Options.Select((o, index) => new ProductOption
         {
-            product.PriceUpdatedAt = DateTime.UtcNow;
+            Unit = o.Unit,
+            Label = ShopRules.Clean(o.Label),
+            Price = o.Price,
+            CostPrice = o.CostPrice,
+            PriceUpdatedAt = now,
+            SortOrder = index,
+        }).ToList();
+
+        db.Products.Add(product);
+        await db.SaveChangesAsync();
+
+        return CreatedAtAction(nameof(GetById), new { id = product.Id }, await LoadDtoAsync(product.Id));
+    }
+
+    /// <summary>
+    /// PUT /api/products/{id} — sửa thông tin và các cách bán. Cách bán có Id thì sửa, không Id thì thêm,
+    /// cách bán cũ không còn trong danh sách thì xóa. Đổi giá ở đây cũng được ghi vào lịch sử giá.
+    /// </summary>
+    [HttpPut("{id:int}")]
+    public async Task<ActionResult<ProductAdminDto>> Update(int id, ProductRequest request)
+    {
+        var product = await db.Products.Include(p => p.Options).FirstOrDefaultAsync(p => p.Id == id);
+        if (product is null)
+            return ProductNotFound(id);
+
+        await ValidateAsync(request, product);
+        if (!ModelState.IsValid)
+            return ValidationProblem(ModelState);
+
+        var oldImage = product.ImageUrl;
+        ApplyFields(request, product);
+
+        var now = DateTime.UtcNow;
+        var priceLines = new List<ImportLine>();
+        var keep = request.Options.Where(o => o.Id is not null).Select(o => o.Id!.Value).ToHashSet();
+        var removed = product.Options.Where(o => !keep.Contains(o.Id)).ToList();
+        db.ProductOptions.RemoveRange(removed);
+
+        for (var index = 0; index < request.Options.Count; index++)
+        {
+            var input = request.Options[index];
+            var option = input.Id is null ? null : product.Options.First(o => o.Id == input.Id);
+
+            if (option is null)
+            {
+                product.Options.Add(new ProductOption
+                {
+                    Unit = input.Unit,
+                    Label = ShopRules.Clean(input.Label),
+                    Price = input.Price,
+                    CostPrice = input.CostPrice,
+                    PriceUpdatedAt = now,
+                    SortOrder = index,
+                });
+                continue;
+            }
+
+            if (option.Price != input.Price || option.CostPrice != input.CostPrice)
+            {
+                priceLines.Add(new ImportLine
+                {
+                    OptionId = option.Id,
+                    Quantity = 0,
+                    CostPrice = input.CostPrice,
+                    SalePrice = input.Price,
+                    PreviousSalePrice = option.Price,
+                    PreviousCostPrice = option.CostPrice,
+                });
+                option.Price = input.Price;
+                option.CostPrice = input.CostPrice;
+                option.PriceUpdatedAt = now;
+            }
+
+            option.Unit = input.Unit;
+            option.Label = ShopRules.Clean(input.Label);
+            option.SortOrder = index;
+        }
+
+        if (priceLines.Count > 0)
+        {
             db.ImportReceipts.Add(new ImportReceipt
             {
                 ImportDate = ShopRules.TodayInVietnam,
-                Note = "Sửa giá trực tiếp",
-                Lines =
-                [
-                    new ImportLine
-                    {
-                        ProductId = product.Id,
-                        Quantity = 0,
-                        CostPrice = product.CostPrice,
-                        SalePrice = product.Price,
-                        PreviousSalePrice = previousPrice,
-                        PreviousCostPrice = product.CostPrice,
-                    },
-                ],
+                Note = "Sửa giá trong thông tin hoa",
+                Lines = priceLines,
             });
         }
 
-        await db.SaveChangesAsync();
+        await using (var transaction = await db.Database.BeginTransactionAsync())
+        {
+            await db.SaveChangesAsync();
+            if (removed.Count > 0)
+                await priceBook.RemoveEmptyReceiptsAsync();
+            await transaction.CommitAsync();
+        }
 
-        await db.Entry(product).Reference(p => p.Category).LoadAsync();
-        return ProductDto.From(product);
+        if (oldImage != product.ImageUrl)
+            images.Delete(oldImage);
+
+        return await LoadDtoAsync(id);
     }
 
-    /// <summary>DELETE /api/products/{id} — xóa sản phẩm chưa từng được đặt, trả 204 No Content. Chỉ Admin.</summary>
-    [Authorize(Roles = UserRoles.Admin)]
+    /// <summary>PUT /api/products/{id}/status — bật / tắt nhanh "tạm hết" và "ngừng bán".</summary>
+    [HttpPut("{id:int}/status")]
+    public async Task<ActionResult<ProductAdminDto>> UpdateStatus(int id, ProductStatusRequest request)
+    {
+        var updated = await db.Products
+            .Where(p => p.Id == id)
+            .ExecuteUpdateAsync(set => set
+                .SetProperty(p => p.IsSoldOut, request.IsSoldOut)
+                .SetProperty(p => p.IsHidden, request.IsHidden));
+
+        return updated == 0 ? ProductNotFound(id) : await LoadDtoAsync(id);
+    }
+
+    /// <summary>
+    /// DELETE /api/products/{id} — xóa hẳn loại hoa cùng lịch sử giá của nó. Đơn cũ vẫn giữ tên và giá đã chép.
+    /// Muốn giữ lịch sử thì dùng "ngừng bán" (isHidden).
+    /// </summary>
     [HttpDelete("{id:int}")]
     public async Task<IActionResult> Delete(int id)
     {
@@ -122,47 +174,108 @@ public class ProductsController(AppDbContext db) : ControllerBase
         if (product is null)
             return ProductNotFound(id);
 
-        if (await db.OrderItems.AnyAsync(i => i.ProductId == id))
+        await using (var transaction = await db.Database.BeginTransactionAsync())
         {
-            return Problem(
-                statusCode: StatusCodes.Status409Conflict,
-                title: "Không thể xóa sản phẩm",
-                detail: "Sản phẩm đã nằm trong đơn hàng nên không xóa được. Hãy chọn \"Ẩn\" nếu muốn ngừng bán.");
+            db.Products.Remove(product);
+            await db.SaveChangesAsync();
+            await priceBook.RemoveEmptyReceiptsAsync();
+            await transaction.CommitAsync();
         }
 
-        if (await db.ImportLines.AnyAsync(l => l.ProductId == id && l.Quantity > 0))
-        {
-            return Problem(
-                statusCode: StatusCodes.Status409Conflict,
-                title: "Không thể xóa sản phẩm",
-                detail: "Sản phẩm đã có trong phiếu nhập nên không xóa được (giữ lịch sử giá). Hãy chọn \"Ẩn\" nếu muốn ngừng bán.");
-        }
-
-        // Các dòng chỉnh giá (số lượng 0) bị xóa cùng sản phẩm; phiếu rỗng thì xóa luôn.
-        var priceLines = await db.ImportLines.Where(l => l.ProductId == id).ToListAsync();
-        var receiptIds = priceLines.Select(l => l.ReceiptId).ToList();
-        db.ImportLines.RemoveRange(priceLines);
-        db.Products.Remove(product);
-        await db.SaveChangesAsync();
-        db.ImportReceipts.RemoveRange(await db.ImportReceipts.Where(r => receiptIds.Contains(r.Id) && r.Lines.Count == 0).ToListAsync());
-        await db.SaveChangesAsync();
+        images.Delete(product.ImageUrl);
         return NoContent();
+    }
+
+    /// <summary>GET /api/products/{id}/history — lịch sử giá nhập / giá bán của mọi cách bán, mới nhất trước.</summary>
+    [HttpGet("{id:int}/history")]
+    public async Task<ActionResult<List<PriceHistoryDto>>> History(int id)
+    {
+        if (!await db.Products.AnyAsync(p => p.Id == id))
+            return ProductNotFound(id);
+
+        var lines = await db.ImportLines.AsNoTracking()
+            .Where(l => l.Option.ProductId == id)
+            .Join(db.ImportReceipts, l => l.ReceiptId, r => r.Id, (l, r) => new { Line = l, Receipt = r, l.Option.Unit, l.Option.Label })
+            .OrderByDescending(x => x.Receipt.Id)
+            .ThenBy(x => x.Line.Id)
+            .Take(300)
+            .ToListAsync();
+
+        return lines.Select(x => new PriceHistoryDto(
+                x.Receipt.Id,
+                x.Receipt.Code,
+                x.Receipt.ImportDate,
+                x.Receipt.CreatedAt,
+                x.Line.OptionId,
+                ProductOption.NameOf(x.Unit, x.Label),
+                x.Line.Quantity,
+                x.Line.CostPrice,
+                x.Line.SalePrice,
+                x.Line.PreviousSalePrice,
+                x.Line.PreviousCostPrice,
+                x.Receipt.Supplier,
+                x.Receipt.Note))
+            .ToList();
+    }
+
+    private IQueryable<Product> Query() =>
+        db.Products.AsNoTracking().Include(p => p.Category).Include(p => p.Options);
+
+    private async Task<ProductAdminDto> LoadDtoAsync(int id)
+    {
+        var product = await Query().FirstAsync(p => p.Id == id);
+        var lastImports = await LastImportDatesAsync(id);
+        return ProductAdminDto.From(product, lastImports.GetValueOrDefault(id));
+    }
+
+    /// <summary>Ngày hoa về gần nhất của từng loại hoa (chỉ tính phiếu có số lượng).</summary>
+    private Task<Dictionary<int, DateOnly?>> LastImportDatesAsync(int? productId = null) =>
+        db.ImportLines
+            .Where(l => l.Quantity > 0 && (productId == null || l.Option.ProductId == productId))
+            .Join(db.ImportReceipts, l => l.ReceiptId, r => r.Id, (l, r) => new { l.Option.ProductId, r.ImportDate })
+            .GroupBy(x => x.ProductId)
+            .Select(g => new { ProductId = g.Key, Date = g.Max(x => x.ImportDate) })
+            .ToDictionaryAsync(x => x.ProductId, x => (DateOnly?)x.Date);
+
+    private static void ApplyFields(ProductRequest request, Product product)
+    {
+        product.Name = request.Name.Trim();
+        product.Description = request.Description?.Trim() ?? string.Empty;
+        product.Flowers = request.Flowers?.Trim() ?? string.Empty;
+        product.PetalColor = request.PetalColor.ToLowerInvariant();
+        product.ImageUrl = request.ImageUrl;
+        product.IsSoldOut = request.IsSoldOut;
+        product.IsHidden = request.IsHidden;
+        product.CategoryId = request.CategoryId;
+    }
+
+    private async Task ValidateAsync(ProductRequest request, Product? existing)
+    {
+        if (!await db.Categories.AnyAsync(c => c.Id == request.CategoryId))
+            ModelState.AddModelError(nameof(request.CategoryId), "Nhóm hoa không tồn tại.");
+
+        for (var i = 0; i < request.Options.Count; i++)
+        {
+            var option = request.Options[i];
+            if (!ShopRules.Units.Contains(option.Unit))
+                ModelState.AddModelError($"Options[{i}].Unit", $"Cách bán phải là một trong: {string.Join(", ", ShopRules.Units)}.");
+
+            if (option.Id is not null && existing?.Options.Any(o => o.Id == option.Id) != true)
+                ModelState.AddModelError($"Options[{i}].Id", "Cách bán này không thuộc loại hoa đang sửa.");
+        }
+
+        var duplicate = request.Options
+            .GroupBy(o => ProductOption.NameOf(o.Unit, o.Label).ToLowerInvariant())
+            .FirstOrDefault(g => g.Count() > 1);
+        if (duplicate is not null)
+            ModelState.AddModelError(nameof(request.Options), $"\"{ProductOption.NameOf(duplicate.First().Unit, duplicate.First().Label)}\" bị lặp. Thêm ghi chú (vd. \"10 cành\") để phân biệt.");
+
+        if (request.Options.Where(o => o.Id is not null).GroupBy(o => o.Id).Any(g => g.Count() > 1))
+            ModelState.AddModelError(nameof(request.Options), "Một cách bán bị gửi hai lần.");
     }
 
     private ObjectResult ProductNotFound(int id) => Problem(
         statusCode: StatusCodes.Status404NotFound,
-        title: "Không tìm thấy sản phẩm",
-        detail: $"Không có sản phẩm nào với mã {id}.");
-
-    private ActionResult UnitInvalid()
-    {
-        ModelState.AddModelError(nameof(ProductRequest.Unit), $"Đơn vị bán phải là một trong: {string.Join(", ", ShopRules.Units)}.");
-        return ValidationProblem(ModelState);
-    }
-
-    private ActionResult CategoryInvalid()
-    {
-        ModelState.AddModelError(nameof(ProductRequest.CategoryId), "Danh mục không tồn tại.");
-        return ValidationProblem(ModelState);
-    }
+        title: "Không tìm thấy hoa",
+        detail: $"Không có loại hoa nào với mã {id}.");
 }

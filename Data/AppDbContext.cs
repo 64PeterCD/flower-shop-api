@@ -9,6 +9,8 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : DbContext(op
 
     public DbSet<Product> Products => Set<Product>();
 
+    public DbSet<ProductOption> ProductOptions => Set<ProductOption>();
+
     public DbSet<Order> Orders => Set<Order>();
 
     public DbSet<OrderItem> OrderItems => Set<OrderItem>();
@@ -18,6 +20,8 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : DbContext(op
     public DbSet<ImportReceipt> ImportReceipts => Set<ImportReceipt>();
 
     public DbSet<ImportLine> ImportLines => Set<ImportLine>();
+
+    public DbSet<ShopSettings> ShopSettings => Set<ShopSettings>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
@@ -33,18 +37,31 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : DbContext(op
         modelBuilder.Entity<Product>(entity =>
         {
             entity.Property(p => p.Name).HasMaxLength(120);
-            entity.Property(p => p.Description).HasMaxLength(1000);
+            entity.Property(p => p.Description).HasMaxLength(500);
             entity.Property(p => p.Flowers).HasMaxLength(200);
-            entity.Property(p => p.Price).HasPrecision(18, 0);
-            entity.Property(p => p.CostPrice).HasPrecision(18, 0);
-            entity.Property(p => p.Unit).HasMaxLength(20).HasDefaultValue("bó");
             entity.Property(p => p.PetalColor).HasMaxLength(7);
+            entity.Property(p => p.ImageUrl).HasMaxLength(200);
 
-            // Không cho xóa danh mục còn sản phẩm.
+            // Không cho xóa danh mục còn hoa.
             entity.HasOne(p => p.Category)
                 .WithMany(c => c.Products)
                 .HasForeignKey(p => p.CategoryId)
                 .OnDelete(DeleteBehavior.Restrict);
+        });
+
+        modelBuilder.Entity<ProductOption>(entity =>
+        {
+            entity.Property(o => o.Unit).HasMaxLength(20);
+            entity.Property(o => o.Label).HasMaxLength(40);
+            entity.Property(o => o.Price).HasPrecision(18, 0);
+            entity.Property(o => o.CostPrice).HasPrecision(18, 0);
+            entity.Ignore(o => o.DisplayName);
+
+            // Xóa loại hoa thì xóa luôn các kiểu bán của nó.
+            entity.HasOne(o => o.Product)
+                .WithMany(p => p.Options)
+                .HasForeignKey(o => o.ProductId)
+                .OnDelete(DeleteBehavior.Cascade);
         });
 
         modelBuilder.Entity<Order>(entity =>
@@ -52,43 +69,54 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : DbContext(op
             entity.Property(o => o.CustomerName).HasMaxLength(100);
             entity.Property(o => o.Phone).HasMaxLength(20);
             entity.Property(o => o.Address).HasMaxLength(250);
+            entity.Property(o => o.ReceiverName).HasMaxLength(100);
+            entity.Property(o => o.ReceiverPhone).HasMaxLength(20);
             entity.Property(o => o.DeliverySlot).HasMaxLength(30);
-            entity.Property(o => o.Message).HasMaxLength(500);
+            entity.Property(o => o.Occasion).HasMaxLength(40);
+            entity.Property(o => o.Budget).HasPrecision(18, 0);
+            entity.Property(o => o.ColorPreference).HasMaxLength(80);
+            entity.Property(o => o.CardMessage).HasMaxLength(300);
+            entity.Property(o => o.Note).HasMaxLength(500);
+            entity.Property(o => o.ShopNote).HasMaxLength(500);
 
-            // Lưu trạng thái dạng chữ ("New", "Completed"...) cho dễ đọc khi xem bảng.
+            // Lưu enum dạng chữ ("New", "Delivery"...) cho dễ đọc khi xem bảng.
             entity.Property(o => o.Status).HasConversion<string>().HasMaxLength(20);
+            entity.Property(o => o.Fulfillment).HasConversion<string>().HasMaxLength(20);
 
-            // Code và IsFinal được tính từ thuộc tính khác, không phải cột trong bảng.
             entity.Ignore(o => o.Code);
-            entity.Ignore(o => o.IsFinal);
-
             entity.HasIndex(o => o.Status);
         });
 
         modelBuilder.Entity<OrderItem>(entity =>
         {
+            entity.Property(i => i.ProductName).HasMaxLength(120);
+            entity.Property(i => i.OptionName).HasMaxLength(70);
             entity.Property(i => i.UnitPrice).HasPrecision(18, 0);
 
-            // Xóa đơn thì xóa luôn các dòng hàng; không cho xóa sản phẩm đang nằm trong đơn.
             entity.HasOne<Order>()
                 .WithMany(o => o.Items)
                 .HasForeignKey(i => i.OrderId)
                 .OnDelete(DeleteBehavior.Cascade);
 
-            entity.HasOne(i => i.Product)
+            // Đơn đã chép tên + giá nên xóa hoa vẫn giữ được đơn; chỉ bỏ liên kết.
+            entity.HasOne<Product>()
                 .WithMany()
                 .HasForeignKey(i => i.ProductId)
-                .OnDelete(DeleteBehavior.Restrict);
+                .OnDelete(DeleteBehavior.SetNull);
+
+            entity.HasOne<ProductOption>()
+                .WithMany()
+                .HasForeignKey(i => i.OptionId)
+                .OnDelete(DeleteBehavior.SetNull);
         });
 
         modelBuilder.Entity<User>(entity =>
         {
-            entity.Property(u => u.Email).HasMaxLength(254);
+            entity.Property(u => u.Phone).HasMaxLength(20);
+            entity.HasIndex(u => u.Phone).IsUnique();
+            entity.Property(u => u.DisplayName).HasMaxLength(60);
             entity.Property(u => u.PasswordHash).HasMaxLength(200);
             entity.Property(u => u.Role).HasMaxLength(20);
-
-            // Mỗi email chỉ có một tài khoản (email đã được chuẩn hóa về chữ thường trước khi lưu).
-            entity.HasIndex(u => u.Email).IsUnique();
         });
 
         modelBuilder.Entity<ImportReceipt>(entity =>
@@ -111,11 +139,23 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : DbContext(op
                 .HasForeignKey(l => l.ReceiptId)
                 .OnDelete(DeleteBehavior.Cascade);
 
-            // Loại hoa đã có trong phiếu nhập thì không xóa được (mất lịch sử giá); hãy ẩn đi.
-            entity.HasOne(l => l.Product)
+            // Xóa hẳn một kiểu bán thì xóa luôn lịch sử giá của nó (muốn giữ lịch sử thì chọn "Ngừng bán").
+            entity.HasOne(l => l.Option)
                 .WithMany()
-                .HasForeignKey(l => l.ProductId)
-                .OnDelete(DeleteBehavior.Restrict);
+                .HasForeignKey(l => l.OptionId)
+                .OnDelete(DeleteBehavior.Cascade);
+        });
+
+        modelBuilder.Entity<ShopSettings>(entity =>
+        {
+            entity.Property(s => s.Id).ValueGeneratedNever();
+            entity.Property(s => s.Name).HasMaxLength(80);
+            entity.Property(s => s.Tagline).HasMaxLength(120);
+            entity.Property(s => s.Phone).HasMaxLength(20);
+            entity.Property(s => s.ZaloPhone).HasMaxLength(20);
+            entity.Property(s => s.Address).HasMaxLength(200);
+            entity.Property(s => s.OpeningHours).HasMaxLength(120);
+            entity.Property(s => s.DeliveryNote).HasMaxLength(300);
         });
 
         SeedData.Apply(modelBuilder);

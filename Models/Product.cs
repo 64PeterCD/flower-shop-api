@@ -1,39 +1,34 @@
 namespace FlowerShop.Api.Models;
 
+/// <summary>Một loại hoa / mẫu hoa trên bảng giá. Giá nằm ở các kiểu bán (ProductOption): theo cành, theo bó...</summary>
 public class Product
 {
     public int Id { get; set; }
 
     public string Name { get; set; } = string.Empty;
 
+    /// <summary>Mô tả ngắn hiện dưới tên trên bảng giá.</summary>
     public string Description { get; set; } = string.Empty;
 
-    /// <summary>Thành phần hoa, ví dụ "Hồng đỏ, baby trắng, lá bạc".</summary>
+    /// <summary>Thành phần hoa, ví dụ "Hồng đỏ, baby trắng" (dùng để vẽ hình minh họa khi chưa có ảnh).</summary>
     public string Flowers { get; set; } = string.Empty;
-
-    /// <summary>Đơn vị bán: cành, bó, giỏ... (xem ShopRules.Units).</summary>
-    public string Unit { get; set; } = "bó";
-
-    /// <summary>Giá bán hiện tại cho một đơn vị. Đây là giá khách và nhân viên nhìn thấy.</summary>
-    public decimal Price { get; set; }
-
-    /// <summary>Giá nhập gần nhất cho một đơn vị. CHỈ chủ shop được xem; null nếu chưa từng nhập qua phiếu.</summary>
-    public decimal? CostPrice { get; set; }
-
-    /// <summary>Lần cuối giá bán thay đổi (qua phiếu nhập hoặc sửa trực tiếp).</summary>
-    public DateTime? PriceUpdatedAt { get; set; }
-
-    public int Stock { get; set; }
 
     public string PetalColor { get; set; } = "#d9506f";
 
-    /// <summary>Hiện ở mục "Sản phẩm nổi bật" trên trang chủ.</summary>
-    public bool Featured { get; set; }
+    /// <summary>Ảnh chụp do chủ shop tải lên, dạng "/uploads/&lt;tên&gt;.jpg"; null thì dùng hình minh họa.</summary>
+    public string? ImageUrl { get; set; }
 
-    /// <summary>Ẩn khỏi bảng giá và web (ngừng bán) nhưng vẫn giữ lịch sử đơn và phiếu nhập.</summary>
+    /// <summary>Tạm hết hàng: vẫn hiện trên bảng giá nhưng khách không đặt được.</summary>
+    public bool IsSoldOut { get; set; }
+
+    /// <summary>Ngừng bán: không hiện trên bảng giá, vẫn giữ lịch sử giá.</summary>
     public bool IsHidden { get; set; }
 
     public int CategoryId { get; set; }
 
     public Category Category { get; set; } = null!;
+
+    public DateTime CreatedAt { get; set; } = DateTime.UtcNow;
+
+    public List<ProductOption> Options { get; set; } = [];
 }

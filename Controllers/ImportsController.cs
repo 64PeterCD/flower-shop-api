@@ -8,23 +8,18 @@ using Microsoft.EntityFrameworkCore;
 
 namespace FlowerShop.Api.Controllers;
 
-/// <summary>Phiếu nhập hoa. Toàn bộ chỉ dành cho chủ shop vì chứa giá nhập.</summary>
+/// <summary>Các lần đổi giá / đợt hoa về. Toàn bộ chỉ dành cho chủ shop vì chứa giá nhập.</summary>
 [ApiController]
 [Route("api/[controller]")]
 [Authorize(Roles = UserRoles.Admin)]
 public class ImportsController(AppDbContext db, PriceBook priceBook) : ControllerBase
 {
-    /// <summary>GET /api/imports — 200 phiếu gần nhất, mới nhất trước.</summary>
+    /// <summary>GET /api/imports — 200 lần gần nhất, mới nhất trước.</summary>
     [HttpGet]
     public async Task<ActionResult<List<ImportReceiptDto>>> GetAll()
     {
-        var receipts = await db.ImportReceipts.AsNoTracking()
-            .Include(r => r.Lines).ThenInclude(l => l.Product)
-            .OrderByDescending(r => r.Id)
-            .Take(200)
-            .ToListAsync();
-
-        var latest = await LatestReceiptPerProductAsync();
+        var receipts = await Query().OrderByDescending(r => r.Id).Take(200).ToListAsync();
+        var latest = await LatestReceiptPerOptionAsync();
         return receipts.Select(r => ImportReceiptDto.From(r, CanUndo(r, latest))).ToList();
     }
 
@@ -32,72 +27,76 @@ public class ImportsController(AppDbContext db, PriceBook priceBook) : Controlle
     [HttpGet("{id:int}")]
     public async Task<ActionResult<ImportReceiptDto>> GetById(int id)
     {
-        var receipt = await LoadAsync(id);
-        return receipt is null ? ReceiptNotFound(id) : ImportReceiptDto.From(receipt, CanUndo(receipt, await LatestReceiptPerProductAsync()));
+        var receipt = await Query().FirstOrDefaultAsync(r => r.Id == id);
+        return receipt is null ? ReceiptNotFound(id) : ImportReceiptDto.From(receipt, CanUndo(receipt, await LatestReceiptPerOptionAsync()));
     }
 
-    /// <summary>POST /api/imports — ghi đợt hoa về: cộng tồn kho, cập nhật giá nhập / giá bán, lưu lịch sử.</summary>
+    /// <summary>POST /api/imports — lưu giá mới (giá bán, giá nhập, có thể kèm số lượng mua về) và ghi lịch sử.</summary>
     [HttpPost]
     public async Task<ActionResult<ImportReceiptDto>> Create(CreateImportRequest request)
     {
+        var today = ShopRules.TodayInVietnam;
         if (request.ImportDate == default)
-            ModelState.AddModelError(nameof(request.ImportDate), "Vui lòng nhập ngày hoa về.");
-        else if (request.ImportDate > ShopRules.TodayInVietnam)
-            ModelState.AddModelError(nameof(request.ImportDate), "Ngày nhập không được ở tương lai.");
+            ModelState.AddModelError(nameof(request.ImportDate), "Vui lòng nhập ngày.");
+        else if (request.ImportDate > today)
+            ModelState.AddModelError(nameof(request.ImportDate), "Ngày không được ở tương lai.");
+        else if (request.ImportDate < today.AddYears(-1))
+            ModelState.AddModelError(nameof(request.ImportDate), "Chỉ ghi lùi tối đa một năm.");
 
-        if (request.Lines.GroupBy(l => l.ProductId).Any(g => g.Count() > 1))
-            ModelState.AddModelError(nameof(request.Lines), "Một loại hoa chỉ nên có một dòng trong phiếu.");
+        if (request.Lines.GroupBy(l => l.OptionId).Any(g => g.Count() > 1))
+            ModelState.AddModelError(nameof(request.Lines), "Một cách bán chỉ nên có một dòng.");
 
         if (request.Lines.Any(l => l.Quantity > 0 && l.CostPrice is null))
             ModelState.AddModelError(nameof(request.Lines), "Dòng có số lượng cần có giá nhập.");
 
-        var ids = request.Lines.Select(l => l.ProductId).Distinct().ToList();
-        var found = await db.Products.Where(p => ids.Contains(p.Id)).Select(p => p.Id).ToListAsync();
-        foreach (var missing in ids.Except(found))
-            ModelState.AddModelError(nameof(request.Lines), $"Sản phẩm mã {missing} không tồn tại.");
+        var ids = request.Lines.Select(l => l.OptionId).Distinct().ToList();
+        var found = await db.ProductOptions.Where(o => ids.Contains(o.Id)).Select(o => o.Id).ToListAsync();
+        if (ids.Except(found).Any())
+            ModelState.AddModelError(nameof(request.Lines), "Có hoa vừa bị xóa. Tải lại trang rồi thử lại.");
 
         if (!ModelState.IsValid)
             return ValidationProblem(ModelState);
 
-        await using var transaction = await db.Database.BeginTransactionAsync();
-
-        var receipt = await priceBook.RecordAsync(new ImportReceipt
+        ImportReceipt receipt;
+        await using (var transaction = await db.Database.BeginTransactionAsync())
         {
-            ImportDate = request.ImportDate,
-            Supplier = Clean(request.Supplier),
-            Note = Clean(request.Note),
-            Lines = request.Lines.Select(l => new ImportLine
+            receipt = await priceBook.RecordAsync(new ImportReceipt
             {
-                ProductId = l.ProductId,
-                Quantity = l.Quantity,
-                CostPrice = l.CostPrice,
-                SalePrice = l.SalePrice,
-            }).ToList(),
-        });
+                ImportDate = request.ImportDate,
+                Supplier = ShopRules.Clean(request.Supplier),
+                Note = ShopRules.Clean(request.Note),
+                Lines = request.Lines.Select(l => new ImportLine
+                {
+                    OptionId = l.OptionId,
+                    Quantity = l.Quantity,
+                    CostPrice = l.CostPrice,
+                    SalePrice = l.SalePrice,
+                }).ToList(),
+            });
+            await transaction.CommitAsync();
+        }
 
-        await transaction.CommitAsync();
-
-        var saved = await LoadAsync(receipt.Id);
-        return CreatedAtAction(nameof(GetById), new { id = receipt.Id }, ImportReceiptDto.From(saved!, canUndo: true));
+        var saved = await Query().FirstAsync(r => r.Id == receipt.Id);
+        return CreatedAtAction(nameof(GetById), new { id = receipt.Id }, ImportReceiptDto.From(saved, canUndo: true));
     }
 
     /// <summary>
-    /// DELETE /api/imports/{id} — hoàn tác phiếu nhập nhầm: trừ lại tồn kho và trả giá cũ.
-    /// Chỉ được khi chưa có phiếu mới hơn cho các loại hoa đó và hàng chưa bán bớt.
+    /// DELETE /api/imports/{id} — hoàn tác lần lưu nhầm: trả lại giá cũ.
+    /// Chỉ được khi chưa có lần đổi giá nào mới hơn cho các cách bán đó.
     /// </summary>
     [HttpDelete("{id:int}")]
     public async Task<IActionResult> Undo(int id)
     {
-        var receipt = await db.ImportReceipts.Include(r => r.Lines).ThenInclude(l => l.Product).FirstOrDefaultAsync(r => r.Id == id);
+        var receipt = await db.ImportReceipts.Include(r => r.Lines).FirstOrDefaultAsync(r => r.Id == id);
         if (receipt is null)
             return ReceiptNotFound(id);
 
-        if (!CanUndo(receipt, await LatestReceiptPerProductAsync()))
+        if (!CanUndo(receipt, await LatestReceiptPerOptionAsync()))
         {
             return Problem(
                 statusCode: StatusCodes.Status409Conflict,
-                title: "Không thể hủy phiếu",
-                detail: "Đã có phiếu mới hơn cho một số loại hoa trong phiếu này. Hãy ghi một phiếu mới để sửa giá.");
+                title: "Không thể hoàn tác",
+                detail: "Đã có lần đổi giá mới hơn cho một số hoa trong lần này. Hãy đổi giá lại cho đúng.");
         }
 
         await using var transaction = await db.Database.BeginTransactionAsync();
@@ -105,24 +104,14 @@ public class ImportsController(AppDbContext db, PriceBook priceBook) : Controlle
 
         foreach (var line in receipt.Lines)
         {
-            var quantity = line.Quantity;
             var previousSale = line.PreviousSalePrice;
             var previousCost = line.PreviousCostPrice;
-            var updated = await db.Products
-                .Where(p => p.Id == line.ProductId && p.Stock >= quantity)
+            await db.ProductOptions
+                .Where(o => o.Id == line.OptionId)
                 .ExecuteUpdateAsync(set => set
-                    .SetProperty(p => p.Stock, p => p.Stock - quantity)
-                    .SetProperty(p => p.Price, previousSale)
-                    .SetProperty(p => p.CostPrice, previousCost)
-                    .SetProperty(p => p.PriceUpdatedAt, now));
-
-            if (updated == 0)
-            {
-                return Problem(
-                    statusCode: StatusCodes.Status409Conflict,
-                    title: "Không thể hủy phiếu",
-                    detail: $"\"{line.Product.Name}\" đã bán bớt nên không trừ lại đủ {quantity}. Hãy ghi một phiếu mới để sửa.");
-            }
+                    .SetProperty(o => o.Price, previousSale)
+                    .SetProperty(o => o.CostPrice, previousCost)
+                    .SetProperty(o => o.PriceUpdatedAt, now));
         }
 
         db.ImportReceipts.Remove(receipt);
@@ -131,22 +120,21 @@ public class ImportsController(AppDbContext db, PriceBook priceBook) : Controlle
         return NoContent();
     }
 
-    private Task<ImportReceipt?> LoadAsync(int id) =>
-        db.ImportReceipts.AsNoTracking().Include(r => r.Lines).ThenInclude(l => l.Product).FirstOrDefaultAsync(r => r.Id == id);
+    private IQueryable<ImportReceipt> Query() =>
+        db.ImportReceipts.AsNoTracking()
+            .Include(r => r.Lines).ThenInclude(l => l.Option).ThenInclude(o => o.Product);
 
-    private Task<Dictionary<int, int>> LatestReceiptPerProductAsync() =>
+    private Task<Dictionary<int, int>> LatestReceiptPerOptionAsync() =>
         db.ImportLines
-            .GroupBy(l => l.ProductId)
-            .Select(g => new { ProductId = g.Key, ReceiptId = g.Max(l => l.ReceiptId) })
-            .ToDictionaryAsync(x => x.ProductId, x => x.ReceiptId);
+            .GroupBy(l => l.OptionId)
+            .Select(g => new { OptionId = g.Key, ReceiptId = g.Max(l => l.ReceiptId) })
+            .ToDictionaryAsync(x => x.OptionId, x => x.ReceiptId);
 
     private static bool CanUndo(ImportReceipt receipt, Dictionary<int, int> latest) =>
-        receipt.Lines.All(line => latest.GetValueOrDefault(line.ProductId) == receipt.Id);
-
-    private static string? Clean(string? text) => string.IsNullOrWhiteSpace(text) ? null : text.Trim();
+        receipt.Lines.All(line => latest.GetValueOrDefault(line.OptionId) == receipt.Id);
 
     private ObjectResult ReceiptNotFound(int id) => Problem(
         statusCode: StatusCodes.Status404NotFound,
-        title: "Không tìm thấy phiếu nhập",
-        detail: $"Không có phiếu nhập nào với mã {id}.");
+        title: "Không tìm thấy",
+        detail: $"Không có lần đổi giá nào với mã {id}.");
 }

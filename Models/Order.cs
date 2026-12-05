@@ -2,13 +2,30 @@ namespace FlowerShop.Api.Models;
 
 public enum OrderStatus
 {
+    /// <summary>Khách vừa gửi, shop chưa xử lý.</summary>
     New,
+
+    /// <summary>Shop đã nhận làm.</summary>
     Preparing,
-    Delivering,
+
+    /// <summary>Đã xong hoa: đang giao (đơn giao) hoặc chờ khách lấy (đơn lấy tại shop).</summary>
+    Ready,
+
     Completed,
+
     Cancelled,
 }
 
+public enum Fulfillment
+{
+    /// <summary>Khách đến shop lấy.</summary>
+    Pickup,
+
+    /// <summary>Shop giao tận nơi.</summary>
+    Delivery,
+}
+
+/// <summary>Đơn khách gửi từ bảng giá online (không cần tài khoản).</summary>
 public class Order
 {
     public int Id { get; set; }
@@ -18,37 +35,66 @@ public class Order
 
     public string CustomerName { get; set; } = string.Empty;
 
+    /// <summary>Số điện thoại đã chuẩn hóa (0xxxxxxxxx).</summary>
     public string Phone { get; set; } = string.Empty;
 
-    public string Address { get; set; } = string.Empty;
+    public Fulfillment Fulfillment { get; set; }
 
+    /// <summary>Địa chỉ giao, bắt buộc với đơn giao tận nơi.</summary>
+    public string? Address { get; set; }
+
+    /// <summary>Người nhận khi đặt tặng người khác.</summary>
+    public string? ReceiverName { get; set; }
+
+    public string? ReceiverPhone { get; set; }
+
+    /// <summary>Ngày nhận hoa (lấy hoặc giao).</summary>
     public DateOnly DeliveryDate { get; set; }
 
     public string DeliverySlot { get; set; } = string.Empty;
 
-    public string? Message { get; set; }
+    public string? Occasion { get; set; }
+
+    /// <summary>Ngân sách cho phần "shop làm theo ý".</summary>
+    public decimal? Budget { get; set; }
+
+    public string? ColorPreference { get; set; }
+
+    /// <summary>Lời nhắn ghi lên thiệp.</summary>
+    public string? CardMessage { get; set; }
+
+    /// <summary>Khách dặn thêm shop.</summary>
+    public string? Note { get; set; }
+
+    /// <summary>Ghi chú riêng của chủ shop (đã gọi khách, đã cọc...). Khách không thấy.</summary>
+    public string? ShopNote { get; set; }
 
     public OrderStatus Status { get; set; } = OrderStatus.New;
 
     public DateTime CreatedAt { get; set; } = DateTime.UtcNow;
 
-    public List<OrderItem> Items { get; set; } = [];
+    public DateTime UpdatedAt { get; set; } = DateTime.UtcNow;
 
-    public bool IsFinal => Status is OrderStatus.Completed or OrderStatus.Cancelled;
+    public List<OrderItem> Items { get; set; } = [];
 }
 
+/// <summary>Một dòng trong đơn. Tên và giá được chép lại lúc đặt nên đổi giá / xóa hoa sau này không làm sai đơn cũ.</summary>
 public class OrderItem
 {
     public int Id { get; set; }
 
     public int OrderId { get; set; }
 
-    public int ProductId { get; set; }
+    public int? ProductId { get; set; }
 
-    public Product Product { get; set; } = null!;
+    public int? OptionId { get; set; }
+
+    public string ProductName { get; set; } = string.Empty;
+
+    /// <summary>Tên kiểu bán lúc đặt, ví dụ "Bó 10 cành".</summary>
+    public string OptionName { get; set; } = string.Empty;
 
     public int Quantity { get; set; }
 
-    /// <summary>Giá tại thời điểm đặt, để đổi giá sản phẩm sau này không làm sai đơn cũ.</summary>
     public decimal UnitPrice { get; set; }
 }

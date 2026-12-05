@@ -5,30 +5,11 @@ namespace FlowerShop.Api.Dtos;
 
 // Các DTO trong file này chứa GIÁ NHẬP nên chỉ được trả về từ endpoint [Authorize(Roles = Admin)].
 
-/// <summary>Một mặt hàng nhìn từ phía chủ shop.</summary>
-public record InventoryItemDto(ProductDto Product, decimal? CostPrice, bool IsHidden, DateOnly? LastImportDate)
-{
-    public static InventoryItemDto From(Product product, DateOnly? lastImportDate) =>
-        new(ProductDto.From(product), product.CostPrice, product.IsHidden, lastImportDate);
-}
-
-/// <summary>Một mốc trong lịch sử giá của một mặt hàng.</summary>
-public record PriceHistoryDto(
-    int ReceiptId,
-    string ReceiptCode,
-    DateOnly ImportDate,
-    DateTime CreatedAt,
-    int Quantity,
-    decimal? CostPrice,
-    decimal SalePrice,
-    decimal PreviousSalePrice,
-    string? Supplier,
-    string? Note);
-
 public record ImportLineDto(
+    int OptionId,
     int ProductId,
     string ProductName,
-    string Unit,
+    string OptionName,
     int Quantity,
     decimal? CostPrice,
     decimal SalePrice,
@@ -36,9 +17,10 @@ public record ImportLineDto(
     decimal? PreviousCostPrice)
 {
     public static ImportLineDto From(ImportLine line) => new(
-        line.ProductId,
-        line.Product.Name,
-        line.Product.Unit,
+        line.OptionId,
+        line.Option.ProductId,
+        line.Option.Product.Name,
+        line.Option.DisplayName,
         line.Quantity,
         line.CostPrice,
         line.SalePrice,
@@ -73,8 +55,8 @@ public record ImportReceiptDto(
 
 public class ImportLineRequest
 {
-    [Range(1, int.MaxValue, ErrorMessage = "Vui lòng chọn loại hoa.")]
-    public int ProductId { get; set; }
+    [Range(1, int.MaxValue, ErrorMessage = "Vui lòng chọn hoa.")]
+    public int OptionId { get; set; }
 
     [Range(0, 100_000, ErrorMessage = "Số lượng phải từ 0 đến 100.000.")]
     public int Quantity { get; set; }
@@ -86,18 +68,18 @@ public class ImportLineRequest
     public decimal SalePrice { get; set; }
 }
 
-/// <summary>Chủ shop ghi một đợt nhập hoa (POST /api/imports).</summary>
+/// <summary>Chủ shop ghi một lần đổi giá / đợt hoa về (POST /api/imports).</summary>
 public class CreateImportRequest
 {
     public DateOnly ImportDate { get; set; }
 
-    [StringLength(120, ErrorMessage = "Nơi nhập tối đa 120 ký tự.")]
+    [StringLength(120, ErrorMessage = "Nơi lấy hoa tối đa 120 ký tự.")]
     public string? Supplier { get; set; }
 
     [StringLength(300, ErrorMessage = "Ghi chú tối đa 300 ký tự.")]
     public string? Note { get; set; }
 
-    [Required, MinLength(1, ErrorMessage = "Phiếu nhập cần ít nhất một loại hoa.")]
-    [MaxLength(100, ErrorMessage = "Một phiếu tối đa 100 dòng.")]
+    [Required, MinLength(1, ErrorMessage = "Cần ít nhất một giá để lưu.")]
+    [MaxLength(200, ErrorMessage = "Một lần lưu tối đa 200 dòng.")]
     public List<ImportLineRequest> Lines { get; set; } = [];
 }

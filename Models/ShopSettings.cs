@@ -1,0 +1,34 @@
+namespace FlowerShop.Api.Models;
+
+/// <summary>Thông tin shop hiện trên bảng giá (chỉ có một dòng, Id = 1). Chủ shop sửa ở mục Cửa hàng.</summary>
+public class ShopSettings
+{
+    public const int SingletonId = 1;
+
+    public int Id { get; set; } = SingletonId;
+
+    public string Name { get; set; } = "Sắc Hoa";
+
+    /// <summary>Một câu chào ngắn dưới tên shop, ví dụ "Hoa tươi về mỗi sáng".</summary>
+    public string? Tagline { get; set; }
+
+    public string? Phone { get; set; }
+
+    /// <summary>Số Zalo để khách nhắn; để trống thì dùng số điện thoại.</summary>
+    public string? ZaloPhone { get; set; }
+
+    public string? Address { get; set; }
+
+    public string? OpeningHours { get; set; }
+
+    /// <summary>Ghi chú giao hàng, ví dụ "Giao trong xã, phí 20.000đ".</summary>
+    public string? DeliveryNote { get; set; }
+
+    /// <summary>Tắt khi quá tải (Tết, 8/3...): khách vẫn xem bảng giá nhưng không gửi đơn được.</summary>
+    public bool AcceptingOrders { get; set; } = true;
+
+    /// <summary>Shop có giao tận nơi không; tắt thì khách chỉ chọn được "lấy tại shop".</summary>
+    public bool DeliveryEnabled { get; set; } = true;
+
+    public DateTime UpdatedAt { get; set; } = DateTime.UtcNow;
+}

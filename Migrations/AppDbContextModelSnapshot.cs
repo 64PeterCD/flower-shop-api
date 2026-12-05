@@ -61,42 +61,50 @@ namespace FlowerShop.Api.Migrations
                         new
                         {
                             Id = 1,
-                            Description = "Bó hoa cho sinh nhật, kỷ niệm và những lời muốn nói.",
-                            Name = "Hoa bó",
-                            PetalColor = "#d9506f",
-                            Slug = "hoa-bo"
+                            Description = "Mua lẻ theo cành hoặc cả bó, tự phối theo ý.",
+                            Name = "Hoa tươi",
+                            PetalColor = "#e05a7a",
+                            Slug = "hoa-tuoi"
                         },
                         new
                         {
                             Id = 2,
+                            Description = "Bó gói sẵn cho sinh nhật, kỷ niệm, tặng người thương.",
+                            Name = "Bó hoa",
+                            PetalColor = "#d9506f",
+                            Slug = "bo-hoa"
+                        },
+                        new
+                        {
+                            Id = 3,
                             Description = "Hoa cắm sẵn, đặt lên bàn là đẹp.",
-                            Name = "Giỏ & hộp hoa",
+                            Name = "Giỏ, hộp & lẵng",
                             PetalColor = "#8fa8e8",
                             Slug = "gio-hop"
                         },
                         new
                         {
-                            Id = 3,
-                            Description = "Kệ hoa chúc mừng, nổi bật trước cửa hàng.",
+                            Id = 4,
+                            Description = "Kệ hoa chúc mừng trước cửa hàng.",
                             Name = "Hoa khai trương",
                             PetalColor = "#ee8a33",
                             Slug = "khai-truong"
                         },
                         new
                         {
-                            Id = 4,
-                            Description = "Hoa cầm tay và phụ kiện cho ngày trọng đại.",
+                            Id = 5,
+                            Description = "Hoa cầm tay, hoa cài áo cho ngày trọng đại.",
                             Name = "Hoa cưới",
                             PetalColor = "#e9c9d2",
                             Slug = "hoa-cuoi"
                         },
                         new
                         {
-                            Id = 5,
-                            Description = "Mua lẻ từng cành, tự phối theo ý mình.",
-                            Name = "Hoa cành",
-                            PetalColor = "#e05a7a",
-                            Slug = "hoa-canh"
+                            Id = 6,
+                            Description = "Kệ hoa, vòng hoa viếng trang nghiêm.",
+                            Name = "Hoa chia buồn",
+                            PetalColor = "#e8e6f0",
+                            Slug = "hoa-chia-buon"
                         });
                 });
 
@@ -112,6 +120,9 @@ namespace FlowerShop.Api.Migrations
                         .HasPrecision(18)
                         .HasColumnType("numeric(18,0)");
 
+                    b.Property<int>("OptionId")
+                        .HasColumnType("integer");
+
                     b.Property<decimal?>("PreviousCostPrice")
                         .HasPrecision(18)
                         .HasColumnType("numeric(18,0)");
@@ -119,9 +130,6 @@ namespace FlowerShop.Api.Migrations
                     b.Property<decimal>("PreviousSalePrice")
                         .HasPrecision(18)
                         .HasColumnType("numeric(18,0)");
-
-                    b.Property<int>("ProductId")
-                        .HasColumnType("integer");
 
                     b.Property<int>("Quantity")
                         .HasColumnType("integer");
@@ -135,7 +143,7 @@ namespace FlowerShop.Api.Migrations
 
                     b.HasKey("Id");
 
-                    b.HasIndex("ProductId");
+                    b.HasIndex("OptionId");
 
                     b.HasIndex("ReceiptId");
 
@@ -180,9 +188,20 @@ namespace FlowerShop.Api.Migrations
                     NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
 
                     b.Property<string>("Address")
-                        .IsRequired()
                         .HasMaxLength(250)
                         .HasColumnType("character varying(250)");
+
+                    b.Property<decimal?>("Budget")
+                        .HasPrecision(18)
+                        .HasColumnType("numeric(18,0)");
+
+                    b.Property<string>("CardMessage")
+                        .HasMaxLength(300)
+                        .HasColumnType("character varying(300)");
+
+                    b.Property<string>("ColorPreference")
+                        .HasMaxLength(80)
+                        .HasColumnType("character varying(80)");
 
                     b.Property<DateTime>("CreatedAt")
                         .HasColumnType("timestamp with time zone");
@@ -200,104 +219,49 @@ namespace FlowerShop.Api.Migrations
                         .HasMaxLength(30)
                         .HasColumnType("character varying(30)");
 
-                    b.Property<string>("Message")
+                    b.Property<string>("Fulfillment")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)");
+
+                    b.Property<string>("Note")
                         .HasMaxLength(500)
                         .HasColumnType("character varying(500)");
+
+                    b.Property<string>("Occasion")
+                        .HasMaxLength(40)
+                        .HasColumnType("character varying(40)");
 
                     b.Property<string>("Phone")
                         .IsRequired()
                         .HasMaxLength(20)
                         .HasColumnType("character varying(20)");
 
+                    b.Property<string>("ReceiverName")
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)");
+
+                    b.Property<string>("ReceiverPhone")
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)");
+
+                    b.Property<string>("ShopNote")
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)");
+
                     b.Property<string>("Status")
                         .IsRequired()
                         .HasMaxLength(20)
                         .HasColumnType("character varying(20)");
+
+                    b.Property<DateTime>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone");
 
                     b.HasKey("Id");
 
                     b.HasIndex("Status");
 
                     b.ToTable("Orders");
-
-                    b.HasData(
-                        new
-                        {
-                            Id = 1,
-                            Address = "15 Trần Hưng Đạo, Quận 5",
-                            CreatedAt = new DateTime(2026, 10, 23, 3, 0, 0, 0, DateTimeKind.Utc),
-                            CustomerName = "Hoàng Đức Long",
-                            DeliveryDate = new DateOnly(2026, 10, 25),
-                            DeliverySlot = "08:00 – 10:00",
-                            Phone = "0900 000 007",
-                            Status = "Completed"
-                        },
-                        new
-                        {
-                            Id = 2,
-                            Address = "7 Võ Văn Tần, Quận 3",
-                            CreatedAt = new DateTime(2026, 10, 23, 3, 0, 0, 0, DateTimeKind.Utc),
-                            CustomerName = "Đặng Khánh Linh",
-                            DeliveryDate = new DateOnly(2026, 10, 25),
-                            DeliverySlot = "19:00 – 21:00",
-                            Phone = "0900 000 006",
-                            Status = "Cancelled"
-                        },
-                        new
-                        {
-                            Id = 3,
-                            Address = "102 Nguyễn Thị Minh Khai, Quận 3",
-                            CreatedAt = new DateTime(2026, 10, 24, 3, 0, 0, 0, DateTimeKind.Utc),
-                            CustomerName = "Võ Anh Tuấn",
-                            DeliveryDate = new DateOnly(2026, 10, 26),
-                            DeliverySlot = "13:00 – 15:00",
-                            Phone = "0900 000 005",
-                            Status = "Completed"
-                        },
-                        new
-                        {
-                            Id = 4,
-                            Address = "33 Lý Tự Trọng, Quận 1",
-                            CreatedAt = new DateTime(2026, 10, 24, 3, 0, 0, 0, DateTimeKind.Utc),
-                            CustomerName = "Phạm Gia Hân",
-                            DeliveryDate = new DateOnly(2026, 10, 26),
-                            DeliverySlot = "08:00 – 10:00",
-                            Phone = "0900 000 004",
-                            Status = "Completed"
-                        },
-                        new
-                        {
-                            Id = 5,
-                            Address = "9 Pasteur, Quận 1",
-                            CreatedAt = new DateTime(2026, 10, 26, 3, 0, 0, 0, DateTimeKind.Utc),
-                            CustomerName = "Lê Bảo Châu",
-                            DeliveryDate = new DateOnly(2026, 10, 27),
-                            DeliverySlot = "17:00 – 19:00",
-                            Phone = "0900 000 003",
-                            Status = "Preparing"
-                        },
-                        new
-                        {
-                            Id = 6,
-                            Address = "250 Điện Biên Phủ, Quận Bình Thạnh",
-                            CreatedAt = new DateTime(2026, 10, 26, 3, 0, 0, 0, DateTimeKind.Utc),
-                            CustomerName = "Trần Minh Quân",
-                            DeliveryDate = new DateOnly(2026, 10, 27),
-                            DeliverySlot = "10:00 – 12:00",
-                            Phone = "0900 000 002",
-                            Status = "Delivering"
-                        },
-                        new
-                        {
-                            Id = 7,
-                            Address = "21 Nguyễn Du, Quận 1",
-                            CreatedAt = new DateTime(2026, 10, 27, 3, 0, 0, 0, DateTimeKind.Utc),
-                            CustomerName = "Nguyễn Thu Hà",
-                            DeliveryDate = new DateOnly(2026, 10, 27),
-                            DeliverySlot = "15:00 – 17:00",
-                            Phone = "0900 000 001",
-                            Status = "New"
-                        });
                 });
 
             modelBuilder.Entity("FlowerShop.Api.Models.OrderItem", b =>
@@ -308,11 +272,24 @@ namespace FlowerShop.Api.Migrations
 
                     NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
 
+                    b.Property<int?>("OptionId")
+                        .HasColumnType("integer");
+
+                    b.Property<string>("OptionName")
+                        .IsRequired()
+                        .HasMaxLength(70)
+                        .HasColumnType("character varying(70)");
+
                     b.Property<int>("OrderId")
                         .HasColumnType("integer");
 
-                    b.Property<int>("ProductId")
+                    b.Property<int?>("ProductId")
                         .HasColumnType("integer");
+
+                    b.Property<string>("ProductName")
+                        .IsRequired()
+                        .HasMaxLength(120)
+                        .HasColumnType("character varying(120)");
 
                     b.Property<int>("Quantity")
                         .HasColumnType("integer");
@@ -323,77 +300,13 @@ namespace FlowerShop.Api.Migrations
 
                     b.HasKey("Id");
 
+                    b.HasIndex("OptionId");
+
                     b.HasIndex("OrderId");
 
                     b.HasIndex("ProductId");
 
                     b.ToTable("OrderItems");
-
-                    b.HasData(
-                        new
-                        {
-                            Id = 1,
-                            OrderId = 1,
-                            ProductId = 7,
-                            Quantity = 1,
-                            UnitPrice = 1500000m
-                        },
-                        new
-                        {
-                            Id = 2,
-                            OrderId = 2,
-                            ProductId = 5,
-                            Quantity = 1,
-                            UnitPrice = 590000m
-                        },
-                        new
-                        {
-                            Id = 3,
-                            OrderId = 3,
-                            ProductId = 2,
-                            Quantity = 3,
-                            UnitPrice = 380000m
-                        },
-                        new
-                        {
-                            Id = 4,
-                            OrderId = 4,
-                            ProductId = 8,
-                            Quantity = 1,
-                            UnitPrice = 850000m
-                        },
-                        new
-                        {
-                            Id = 5,
-                            OrderId = 5,
-                            ProductId = 3,
-                            Quantity = 1,
-                            UnitPrice = 520000m
-                        },
-                        new
-                        {
-                            Id = 6,
-                            OrderId = 5,
-                            ProductId = 4,
-                            Quantity = 1,
-                            UnitPrice = 650000m
-                        },
-                        new
-                        {
-                            Id = 7,
-                            OrderId = 6,
-                            ProductId = 6,
-                            Quantity = 2,
-                            UnitPrice = 1200000m
-                        },
-                        new
-                        {
-                            Id = 8,
-                            OrderId = 7,
-                            ProductId = 1,
-                            Quantity = 1,
-                            UnitPrice = 450000m
-                        });
                 });
 
             modelBuilder.Entity("FlowerShop.Api.Models.Product", b =>
@@ -407,24 +320,27 @@ namespace FlowerShop.Api.Migrations
                     b.Property<int>("CategoryId")
                         .HasColumnType("integer");
 
-                    b.Property<decimal?>("CostPrice")
-                        .HasPrecision(18)
-                        .HasColumnType("numeric(18,0)");
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("timestamp with time zone");
 
                     b.Property<string>("Description")
                         .IsRequired()
-                        .HasMaxLength(1000)
-                        .HasColumnType("character varying(1000)");
-
-                    b.Property<bool>("Featured")
-                        .HasColumnType("boolean");
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)");
 
                     b.Property<string>("Flowers")
                         .IsRequired()
                         .HasMaxLength(200)
                         .HasColumnType("character varying(200)");
 
+                    b.Property<string>("ImageUrl")
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)");
+
                     b.Property<bool>("IsHidden")
+                        .HasColumnType("boolean");
+
+                    b.Property<bool>("IsSoldOut")
                         .HasColumnType("boolean");
 
                     b.Property<string>("Name")
@@ -437,6 +353,29 @@ namespace FlowerShop.Api.Migrations
                         .HasMaxLength(7)
                         .HasColumnType("character varying(7)");
 
+                    b.HasKey("Id");
+
+                    b.HasIndex("CategoryId");
+
+                    b.ToTable("Products");
+                });
+
+            modelBuilder.Entity("FlowerShop.Api.Models.ProductOption", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
+
+                    b.Property<decimal?>("CostPrice")
+                        .HasPrecision(18)
+                        .HasColumnType("numeric(18,0)");
+
+                    b.Property<string>("Label")
+                        .HasMaxLength(40)
+                        .HasColumnType("character varying(40)");
+
                     b.Property<decimal>("Price")
                         .HasPrecision(18)
                         .HasColumnType("numeric(18,0)");
@@ -444,230 +383,80 @@ namespace FlowerShop.Api.Migrations
                     b.Property<DateTime?>("PriceUpdatedAt")
                         .HasColumnType("timestamp with time zone");
 
-                    b.Property<int>("Stock")
+                    b.Property<int>("ProductId")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("SortOrder")
                         .HasColumnType("integer");
 
                     b.Property<string>("Unit")
                         .IsRequired()
-                        .ValueGeneratedOnAdd()
                         .HasMaxLength(20)
-                        .HasColumnType("character varying(20)")
-                        .HasDefaultValue("bó");
+                        .HasColumnType("character varying(20)");
 
                     b.HasKey("Id");
 
-                    b.HasIndex("CategoryId");
+                    b.HasIndex("ProductId");
 
-                    b.ToTable("Products");
+                    b.ToTable("ProductOptions");
+                });
+
+            modelBuilder.Entity("FlowerShop.Api.Models.ShopSettings", b =>
+                {
+                    b.Property<int>("Id")
+                        .HasColumnType("integer");
+
+                    b.Property<bool>("AcceptingOrders")
+                        .HasColumnType("boolean");
+
+                    b.Property<string>("Address")
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)");
+
+                    b.Property<bool>("DeliveryEnabled")
+                        .HasColumnType("boolean");
+
+                    b.Property<string>("DeliveryNote")
+                        .HasMaxLength(300)
+                        .HasColumnType("character varying(300)");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(80)
+                        .HasColumnType("character varying(80)");
+
+                    b.Property<string>("OpeningHours")
+                        .HasMaxLength(120)
+                        .HasColumnType("character varying(120)");
+
+                    b.Property<string>("Phone")
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)");
+
+                    b.Property<string>("Tagline")
+                        .HasMaxLength(120)
+                        .HasColumnType("character varying(120)");
+
+                    b.Property<DateTime>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("ZaloPhone")
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)");
+
+                    b.HasKey("Id");
+
+                    b.ToTable("ShopSettings");
 
                     b.HasData(
                         new
                         {
                             Id = 1,
-                            CategoryId = 1,
-                            Description = "Mười một bông hồng đỏ gói giấy kraft, thích hợp tặng người thương nhân dịp kỷ niệm hoặc Valentine.",
-                            Featured = true,
-                            Flowers = "Hồng đỏ Ecuador, baby trắng, lá bạc",
-                            IsHidden = false,
-                            Name = "Bó hồng đỏ Tình Yêu",
-                            PetalColor = "#c2274b",
-                            Price = 450000m,
-                            Stock = 12,
-                            Unit = "bó"
-                        },
-                        new
-                        {
-                            Id = 2,
-                            CategoryId = 1,
-                            Description = "Sắc vàng rực rỡ mang năng lượng tích cực, hợp tặng bạn bè, đồng nghiệp hoặc chúc mừng tốt nghiệp.",
-                            Featured = true,
-                            Flowers = "Hướng dương, cúc tana, lá bạc",
-                            IsHidden = false,
-                            Name = "Bó hướng dương Nắng Sớm",
-                            PetalColor = "#f2b01e",
-                            Price = 380000m,
-                            Stock = 8,
-                            Unit = "bó"
-                        },
-                        new
-                        {
-                            Id = 3,
-                            CategoryId = 1,
-                            Description = "Tulip nhập theo mùa, tông hồng phấn dịu dàng. Số lượng có hạn mỗi tuần.",
-                            Featured = true,
-                            Flowers = "Tulip hồng, hoa mận, lá eucalyptus",
-                            IsHidden = false,
-                            Name = "Bó tulip Hồng Pastel",
-                            PetalColor = "#f09ab5",
-                            Price = 520000m,
-                            Stock = 4,
-                            Unit = "bó"
-                        },
-                        new
-                        {
-                            Id = 4,
-                            CategoryId = 2,
-                            Description = "Giỏ mây cắm sẵn với cẩm tú cầu đầy đặn, thêm thiệp viết tay theo yêu cầu.",
-                            Featured = true,
-                            Flowers = "Cẩm tú cầu xanh, hồng phấn, cúc mẫu đơn",
-                            IsHidden = false,
-                            Name = "Giỏ hoa Cẩm Tú Cầu",
-                            PetalColor = "#8fa8e8",
-                            Price = 650000m,
-                            Stock = 6,
-                            Unit = "giỏ"
-                        },
-                        new
-                        {
-                            Id = 5,
-                            CategoryId = 2,
-                            Description = "Hộp tròn cắm hoa tươi nhiều tầng màu, gọn nhẹ, dễ mang đi tặng.",
-                            Featured = false,
-                            Flowers = "Hồng spray, cát tường, hoa lan tỏi",
-                            IsHidden = false,
-                            Name = "Hộp hoa Mùa Xuân",
-                            PetalColor = "#e58bb8",
-                            Price = 590000m,
-                            Stock = 3,
-                            Unit = "hộp"
-                        },
-                        new
-                        {
-                            Id = 6,
-                            CategoryId = 3,
-                            Description = "Kệ hoa hai tầng cao 1,6 m chúc mừng khai trương. Giao và dựng tại cửa hàng.",
-                            Featured = false,
-                            Flowers = "Đồng tiền cam, hồng vàng, lan vũ nữ",
-                            IsHidden = false,
-                            Name = "Kệ hoa Phát Tài",
-                            PetalColor = "#ee8a33",
-                            Price = 1200000m,
-                            Stock = 5,
-                            Unit = "kệ"
-                        },
-                        new
-                        {
-                            Id = 7,
-                            CategoryId = 3,
-                            Description = "Kệ hoa lớn tông đỏ – vàng, cao 1,8 m, phù hợp lễ khai trương, kỷ niệm thành lập.",
-                            Featured = false,
-                            Flowers = "Hồng đỏ, lay ơn, hướng dương, lá phát tài",
-                            IsHidden = false,
-                            Name = "Kệ hoa Thành Công",
-                            PetalColor = "#d63f3f",
-                            Price = 1500000m,
-                            Stock = 2,
-                            Unit = "kệ"
-                        },
-                        new
-                        {
-                            Id = 8,
-                            CategoryId = 4,
-                            Description = "Bó hoa cưới tông trắng kem, kèm hoa cài áo cho chú rể. Hẹn thử trước 3 ngày.",
-                            Featured = false,
-                            Flowers = "Hồng trắng, lan Mokara, baby, lá bạc",
-                            IsHidden = false,
-                            Name = "Hoa cầm tay Thiên Thần",
-                            PetalColor = "#efd9de",
-                            Price = 850000m,
-                            Stock = 7,
-                            Unit = "bó"
-                        },
-                        new
-                        {
-                            Id = 101,
-                            CategoryId = 5,
-                            CostPrice = 7000m,
-                            Description = "Hoa hồng đỏ thân dài, cánh dày, nở bền.",
-                            Featured = false,
-                            Flowers = "Hồng đỏ",
-                            IsHidden = false,
-                            Name = "Hồng đỏ Đà Lạt",
-                            PetalColor = "#c2274b",
-                            Price = 12000m,
-                            PriceUpdatedAt = new DateTime(2026, 12, 5, 0, 0, 0, 0, DateTimeKind.Utc),
-                            Stock = 120,
-                            Unit = "cành"
-                        },
-                        new
-                        {
-                            Id = 102,
-                            CategoryId = 5,
-                            CostPrice = 8000m,
-                            Description = "Sắc kem nhẹ nhàng, hợp phối bó cưới.",
-                            Featured = false,
-                            Flowers = "Hồng kem",
-                            IsHidden = false,
-                            Name = "Hồng kem",
-                            PetalColor = "#f0d9bd",
-                            Price = 14000m,
-                            PriceUpdatedAt = new DateTime(2026, 12, 5, 0, 0, 0, 0, DateTimeKind.Utc),
-                            Stock = 80,
-                            Unit = "cành"
-                        },
-                        new
-                        {
-                            Id = 103,
-                            CategoryId = 5,
-                            CostPrice = 9000m,
-                            Description = "Bông tròn đầy, giữ tươi lâu.",
-                            Featured = false,
-                            Flowers = "Cúc mẫu đơn",
-                            IsHidden = false,
-                            Name = "Cúc mẫu đơn trắng",
-                            PetalColor = "#ece8dc",
-                            Price = 15000m,
-                            PriceUpdatedAt = new DateTime(2026, 12, 5, 0, 0, 0, 0, DateTimeKind.Utc),
-                            Stock = 60,
-                            Unit = "cành"
-                        },
-                        new
-                        {
-                            Id = 104,
-                            CategoryId = 5,
-                            CostPrice = 15000m,
-                            Description = "Bông lớn, rực rỡ, một cành đã đẹp.",
-                            Featured = false,
-                            Flowers = "Hướng dương",
-                            IsHidden = false,
-                            Name = "Hướng dương",
-                            PetalColor = "#f2b01e",
-                            Price = 25000m,
-                            PriceUpdatedAt = new DateTime(2026, 12, 5, 0, 0, 0, 0, DateTimeKind.Utc),
-                            Stock = 40,
-                            Unit = "cành"
-                        },
-                        new
-                        {
-                            Id = 105,
-                            CategoryId = 5,
-                            CostPrice = 24000m,
-                            Description = "Tulip nhập theo mùa, số lượng ít.",
-                            Featured = false,
-                            Flowers = "Tulip",
-                            IsHidden = false,
-                            Name = "Tulip hồng",
-                            PetalColor = "#f09ab5",
-                            Price = 35000m,
-                            PriceUpdatedAt = new DateTime(2026, 12, 5, 0, 0, 0, 0, DateTimeKind.Utc),
-                            Stock = 30,
-                            Unit = "cành"
-                        },
-                        new
-                        {
-                            Id = 106,
-                            CategoryId = 5,
-                            CostPrice = 26000m,
-                            Description = "Một cành là một chùm hoa lớn.",
-                            Featured = false,
-                            Flowers = "Cẩm tú cầu xanh",
-                            IsHidden = false,
-                            Name = "Cẩm tú cầu xanh",
-                            PetalColor = "#8fa8e8",
-                            Price = 40000m,
-                            PriceUpdatedAt = new DateTime(2026, 12, 5, 0, 0, 0, 0, DateTimeKind.Utc),
-                            Stock = 25,
-                            Unit = "cành"
+                            AcceptingOrders = true,
+                            DeliveryEnabled = true,
+                            Name = "Sắc Hoa",
+                            Tagline = "Hoa tươi về mỗi sáng",
+                            UpdatedAt = new DateTime(2026, 12, 5, 0, 0, 0, 0, DateTimeKind.Utc)
                         });
                 });
 
@@ -682,24 +471,38 @@ namespace FlowerShop.Api.Migrations
                     b.Property<DateTime>("CreatedAt")
                         .HasColumnType("timestamp with time zone");
 
-                    b.Property<string>("Email")
+                    b.Property<string>("DisplayName")
                         .IsRequired()
-                        .HasMaxLength(254)
-                        .HasColumnType("character varying(254)");
+                        .HasMaxLength(60)
+                        .HasColumnType("character varying(60)");
+
+                    b.Property<int>("FailedLogins")
+                        .HasColumnType("integer");
+
+                    b.Property<DateTime?>("LockedUntil")
+                        .HasColumnType("timestamp with time zone");
 
                     b.Property<string>("PasswordHash")
                         .IsRequired()
                         .HasMaxLength(200)
                         .HasColumnType("character varying(200)");
 
+                    b.Property<string>("Phone")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)");
+
                     b.Property<string>("Role")
                         .IsRequired()
                         .HasMaxLength(20)
                         .HasColumnType("character varying(20)");
 
+                    b.Property<int>("TokenVersion")
+                        .HasColumnType("integer");
+
                     b.HasKey("Id");
 
-                    b.HasIndex("Email")
+                    b.HasIndex("Phone")
                         .IsUnique();
 
                     b.ToTable("Users");
@@ -707,10 +510,10 @@ namespace FlowerShop.Api.Migrations
 
             modelBuilder.Entity("FlowerShop.Api.Models.ImportLine", b =>
                 {
-                    b.HasOne("FlowerShop.Api.Models.Product", "Product")
+                    b.HasOne("FlowerShop.Api.Models.ProductOption", "Option")
                         .WithMany()
-                        .HasForeignKey("ProductId")
-                        .OnDelete(DeleteBehavior.Restrict)
+                        .HasForeignKey("OptionId")
+                        .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
 
                     b.HasOne("FlowerShop.Api.Models.ImportReceipt", null)
@@ -719,24 +522,26 @@ namespace FlowerShop.Api.Migrations
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
 
-                    b.Navigation("Product");
+                    b.Navigation("Option");
                 });
 
             modelBuilder.Entity("FlowerShop.Api.Models.OrderItem", b =>
                 {
+                    b.HasOne("FlowerShop.Api.Models.ProductOption", null)
+                        .WithMany()
+                        .HasForeignKey("OptionId")
+                        .OnDelete(DeleteBehavior.SetNull);
+
                     b.HasOne("FlowerShop.Api.Models.Order", null)
                         .WithMany("Items")
                         .HasForeignKey("OrderId")
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
 
-                    b.HasOne("FlowerShop.Api.Models.Product", "Product")
+                    b.HasOne("FlowerShop.Api.Models.Product", null)
                         .WithMany()
                         .HasForeignKey("ProductId")
-                        .OnDelete(DeleteBehavior.Restrict)
-                        .IsRequired();
-
-                    b.Navigation("Product");
+                        .OnDelete(DeleteBehavior.SetNull);
                 });
 
             modelBuilder.Entity("FlowerShop.Api.Models.Product", b =>
@@ -748,6 +553,17 @@ namespace FlowerShop.Api.Migrations
                         .IsRequired();
 
                     b.Navigation("Category");
+                });
+
+            modelBuilder.Entity("FlowerShop.Api.Models.ProductOption", b =>
+                {
+                    b.HasOne("FlowerShop.Api.Models.Product", "Product")
+                        .WithMany("Options")
+                        .HasForeignKey("ProductId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Product");
                 });
 
             modelBuilder.Entity("FlowerShop.Api.Models.Category", b =>
@@ -763,6 +579,11 @@ namespace FlowerShop.Api.Migrations
             modelBuilder.Entity("FlowerShop.Api.Models.Order", b =>
                 {
                     b.Navigation("Items");
+                });
+
+            modelBuilder.Entity("FlowerShop.Api.Models.Product", b =>
+                {
+                    b.Navigation("Options");
                 });
 #pragma warning restore 612, 618
         }

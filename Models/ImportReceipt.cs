@@ -1,8 +1,8 @@
 namespace FlowerShop.Api.Models;
 
 /// <summary>
-/// Phiếu nhập: một đợt hoa về shop (hoặc một lần chỉnh giá). Mỗi dòng ghi số lượng, giá nhập, giá bán mới,
-/// nên các phiếu chính là lịch sử giá của từng loại hoa.
+/// Một lần đổi giá: thường là lúc hoa về (ghi giá nhập, giá bán mới, có thể kèm số lượng mua về),
+/// hoặc khi chủ shop sửa giá trực tiếp. Các phiếu chính là lịch sử giá của từng kiểu bán.
 /// </summary>
 public class ImportReceipt
 {
@@ -11,7 +11,7 @@ public class ImportReceipt
     /// <summary>Mã phiếu hiển thị, suy ra từ Id nên không lưu trong database.</summary>
     public string Code => $"PN-{1000 + Id}";
 
-    /// <summary>Ngày hoa về (theo giờ Việt Nam), có thể ghi lùi ngày.</summary>
+    /// <summary>Ngày hoa về / ngày đổi giá (theo giờ Việt Nam), có thể ghi lùi ngày.</summary>
     public DateOnly ImportDate { get; set; }
 
     /// <summary>Nơi lấy hoa: nhà vườn, chợ đầu mối...</summary>
@@ -30,11 +30,11 @@ public class ImportLine
 
     public int ReceiptId { get; set; }
 
-    public int ProductId { get; set; }
+    public int OptionId { get; set; }
 
-    public Product Product { get; set; } = null!;
+    public ProductOption Option { get; set; } = null!;
 
-    /// <summary>Số lượng nhập theo đơn vị bán. Bằng 0 nghĩa là chỉ cập nhật giá.</summary>
+    /// <summary>Số lượng mua về (để chủ shop tự theo dõi tiền nhập). Bằng 0 nghĩa là chỉ đổi giá.</summary>
     public int Quantity { get; set; }
 
     /// <summary>Giá nhập một đơn vị. Bắt buộc khi có số lượng.</summary>

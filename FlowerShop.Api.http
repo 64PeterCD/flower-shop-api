@@ -1,135 +1,89 @@
 ### File thử API: mở bằng VS Code (extension "REST Client"), Visual Studio hoặc Rider rồi bấm "Send Request".
-### Có thể thử bằng Swagger UI tại http://localhost:5080/swagger (Swagger UI chưa có ô nhập token nên endpoint cần đăng nhập hãy thử ở file này).
 
 @host = http://localhost:5080
 
-### Các request cần quyền Admin dùng biến @token: chạy "đăng nhập" bên dưới rồi dán giá trị "token" của phản hồi vào đây.
+### Request cần đăng nhập dùng biến @token: chạy "đăng nhập" rồi dán giá trị "token" của phản hồi vào đây.
 @token = DAN_TOKEN_O_DAY
 
-### ---------- ĐĂNG KÝ / ĐĂNG NHẬP ----------
+### ---------- KHÁCH (không cần đăng nhập) ----------
 
-### POST đăng ký (201 + token; 400 nếu sai dữ liệu; 409 nếu email đã có)
-POST {{host}}/api/auth/register
+### GET bảng giá
+GET {{host}}/api/menu
+
+### GET thông tin shop, khung giờ, dịp tặng
+GET {{host}}/api/shop
+
+### POST gửi đơn (optionId lấy từ /api/menu; deliveryDate phải từ hôm nay tới 60 ngày)
+POST {{host}}/api/orders
 Content-Type: application/json
 
 {
-  "email": "ban@example.com",
-  "password": "MatKhau123"
+  "customerName": "Khách thử",
+  "phone": "0987654321",
+  "fulfillment": "Pickup",
+  "deliveryDate": "2026-12-20",
+  "deliverySlot": "08:00 – 10:00",
+  "cardMessage": "Chúc mừng sinh nhật",
+  "items": [ { "optionId": 1, "quantity": 2 } ]
 }
 
-### POST đăng nhập (200 + token; 401 nếu sai email hoặc mật khẩu)
+### POST nhờ shop làm theo ý (không chọn món, chỉ ghi ngân sách)
+POST {{host}}/api/orders
+Content-Type: application/json
+
+{
+  "customerName": "Khách thử",
+  "phone": "0987654321",
+  "fulfillment": "Delivery",
+  "address": "Số 1 đường Hoa, xã An Bình",
+  "deliveryDate": "2026-12-20",
+  "deliverySlot": "15:00 – 17:00",
+  "occasion": "Sinh nhật",
+  "budget": 300000,
+  "items": []
+}
+
+### ---------- CHỦ SHOP ----------
+
+### POST đăng nhập (tài khoản tạo bằng lệnh create-owner)
 POST {{host}}/api/auth/login
 Content-Type: application/json
 
 {
-  "email": "ban@example.com",
-  "password": "MatKhau123"
+  "phone": "SO_DIEN_THOAI",
+  "password": "MAT_KHAU"
 }
 
-### GET thông tin người đang đăng nhập (401 nếu thiếu / sai token)
+### GET người đang đăng nhập
 GET {{host}}/api/auth/me
 Authorization: Bearer {{token}}
 
-### ---------- DANH MỤC, SẢN PHẨM ----------
+### GET mọi loại hoa kèm giá nhập
+GET {{host}}/api/products
+Authorization: Bearer {{token}}
 
-### GET danh mục
-GET {{host}}/api/categories
-
-### GET danh sách sản phẩm (có thể lọc: category, search, featured)
-GET {{host}}/api/products?category=hoa-bo&search=hồng
-
-### GET một sản phẩm
-GET {{host}}/api/products/1
-
-### POST thêm sản phẩm (Admin; 201 Created)
+### POST thêm hoa bán theo cành và theo bó
 POST {{host}}/api/products
 Authorization: Bearer {{token}}
 Content-Type: application/json
 
 {
-  "name": "Bó cúc họa mi",
+  "name": "Hồng đỏ",
   "categoryId": 1,
-  "unit": "bó",
-  "price": 320000,
-  "stock": 10,
-  "flowers": "Cúc họa mi, lá bạc",
-  "description": "Bó hoa nhỏ xinh cho ngày bình yên.",
-  "petalColor": "#f5f5f0",
-  "featured": false
+  "options": [
+    { "unit": "cành", "price": 12000, "costPrice": 7000 },
+    { "unit": "bó", "label": "10 cành", "price": 110000, "costPrice": 70000 }
+  ]
 }
 
-### PUT sửa sản phẩm (Admin; gửi đủ các trường; đổi id 9 thành id của sản phẩm vừa tạo)
-PUT {{host}}/api/products/9
+### PUT tạm hết
+PUT {{host}}/api/products/1/status
 Authorization: Bearer {{token}}
 Content-Type: application/json
 
-{
-  "name": "Bó cúc họa mi",
-  "categoryId": 1,
-  "unit": "bó",
-  "price": 350000,
-  "stock": 8,
-  "flowers": "Cúc họa mi, lá bạc",
-  "description": "Bó hoa nhỏ xinh cho ngày bình yên.",
-  "petalColor": "#f5f5f0",
-  "featured": true
-}
+{ "isSoldOut": true, "isHidden": false }
 
-### DELETE xóa sản phẩm (Admin; 204; 409 nếu sản phẩm đã nằm trong đơn)
-DELETE {{host}}/api/products/9
-Authorization: Bearer {{token}}
-
-### ---------- ĐƠN HÀNG ----------
-
-### POST đặt hoa (ai cũng gọi được; đổi deliveryDate sang ngày từ hôm nay trở đi)
-POST {{host}}/api/orders
-Content-Type: application/json
-
-{
-  "customerName": "Khách thử API",
-  "phone": "0900 000 000",
-  "address": "1 Đường Thử Nghiệm, Quận 1",
-  "deliveryDate": "2026-12-01",
-  "deliverySlot": "10:00 – 12:00",
-  "message": "Chúc mừng sinh nhật!",
-  "items": [ { "productId": 1, "quantity": 2 } ]
-}
-
-### GET danh sách đơn (Admin; lọc theo trạng thái: New, Preparing, Delivering, Completed, Cancelled)
-GET {{host}}/api/orders?status=New
-Authorization: Bearer {{token}}
-
-### GET một đơn (Admin)
-GET {{host}}/api/orders/7
-Authorization: Bearer {{token}}
-
-### PUT đổi trạng thái đơn (Admin; gửi đủ địa chỉ, ngày và khung giờ giao hiện tại)
-PUT {{host}}/api/orders/7
-Authorization: Bearer {{token}}
-Content-Type: application/json
-
-{
-  "status": "Preparing",
-  "address": "21 Nguyễn Du, Quận 1",
-  "deliveryDate": "2026-10-27",
-  "deliverySlot": "15:00 – 17:00"
-}
-
-### DELETE xóa đơn (Admin; chỉ xóa được đơn đã hủy, ví dụ đơn id 2)
-DELETE {{host}}/api/orders/2
-Authorization: Bearer {{token}}
-
-### ---------- NHẬP HOA, GIÁ NHẬP (Admin) ----------
-
-### GET kho kèm giá nhập
-GET {{host}}/api/inventory
-Authorization: Bearer {{token}}
-
-### GET lịch sử giá của một mặt hàng
-GET {{host}}/api/inventory/101/history
-Authorization: Bearer {{token}}
-
-### POST ghi đợt hoa về (quantity 0 = chỉ đổi giá)
+### POST đổi giá khi hoa về
 POST {{host}}/api/imports
 Authorization: Bearer {{token}}
 Content-Type: application/json
@@ -137,13 +91,21 @@ Content-Type: application/json
 {
   "importDate": "2026-12-05",
   "supplier": "Chợ hoa",
-  "lines": [ { "productId": 101, "quantity": 200, "costPrice": 5000, "salePrice": 10000 } ]
+  "lines": [ { "optionId": 1, "quantity": 100, "costPrice": 8000, "salePrice": 15000 } ]
 }
 
-### GET các phiếu nhập
-GET {{host}}/api/imports
+### GET đơn hàng (thêm ?status=New để lọc)
+GET {{host}}/api/orders
 Authorization: Bearer {{token}}
 
-### DELETE hủy phiếu nhập nhầm (đổi 1 thành id phiếu)
-DELETE {{host}}/api/imports/1
+### PUT cập nhật đơn
+PUT {{host}}/api/orders/1
 Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{
+  "status": "Preparing",
+  "deliveryDate": "2026-12-20",
+  "deliverySlot": "08:00 – 10:00",
+  "shopNote": "Khách đã chốt qua Zalo"
+}

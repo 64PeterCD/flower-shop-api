@@ -4,24 +4,24 @@ using Microsoft.EntityFrameworkCore;
 
 namespace FlowerShop.Api.Services;
 
-/// <summary>Ghi phiếu nhập và cập nhật giá / tồn kho; dùng cho phiếu nhập và cho việc sửa giá trực tiếp.</summary>
+/// <summary>Ghi một lần đổi giá (phiếu) và cập nhật giá các kiểu bán; dùng cho "Đổi giá" và cho việc sửa giá trong form hoa.</summary>
 public class PriceBook(AppDbContext db)
 {
     /// <summary>
-    /// Lưu phiếu rồi cập nhật từng mặt hàng. Gọi bên trong một transaction.
-    /// Mỗi dòng phải có ProductId trỏ tới sản phẩm tồn tại; giá cũ được chụp lại vào dòng phiếu.
+    /// Lưu phiếu rồi cập nhật giá. Gọi bên trong một transaction.
+    /// Mỗi dòng phải có OptionId trỏ tới kiểu bán tồn tại; giá cũ được chụp lại vào dòng phiếu để xem lịch sử và hoàn tác.
     /// </summary>
     public async Task<ImportReceipt> RecordAsync(ImportReceipt receipt)
     {
-        var ids = receipt.Lines.Select(line => line.ProductId).ToList();
-        var current = await db.Products.AsNoTracking()
-            .Where(p => ids.Contains(p.Id))
-            .ToDictionaryAsync(p => p.Id);
+        var ids = receipt.Lines.Select(line => line.OptionId).ToList();
+        var current = await db.ProductOptions.AsNoTracking()
+            .Where(o => ids.Contains(o.Id))
+            .ToDictionaryAsync(o => o.Id);
 
         foreach (var line in receipt.Lines)
         {
-            line.PreviousSalePrice = current[line.ProductId].Price;
-            line.PreviousCostPrice = current[line.ProductId].CostPrice;
+            line.PreviousSalePrice = current[line.OptionId].Price;
+            line.PreviousCostPrice = current[line.OptionId].CostPrice;
         }
 
         db.ImportReceipts.Add(receipt);
@@ -30,19 +30,20 @@ public class PriceBook(AppDbContext db)
         var now = DateTime.UtcNow;
         foreach (var line in receipt.Lines)
         {
-            // Cộng tồn bằng một câu UPDATE để không ghi đè lượng vừa trừ do khách đặt cùng lúc.
-            var quantity = line.Quantity;
             var sale = line.SalePrice;
-            var cost = line.CostPrice ?? current[line.ProductId].CostPrice;
-            await db.Products
-                .Where(p => p.Id == line.ProductId)
+            var cost = line.CostPrice ?? current[line.OptionId].CostPrice;
+            await db.ProductOptions
+                .Where(o => o.Id == line.OptionId)
                 .ExecuteUpdateAsync(set => set
-                    .SetProperty(p => p.Stock, p => p.Stock + quantity)
-                    .SetProperty(p => p.Price, sale)
-                    .SetProperty(p => p.CostPrice, cost)
-                    .SetProperty(p => p.PriceUpdatedAt, now));
+                    .SetProperty(o => o.Price, sale)
+                    .SetProperty(o => o.CostPrice, cost)
+                    .SetProperty(o => o.PriceUpdatedAt, now));
         }
 
         return receipt;
     }
+
+    /// <summary>Xóa các phiếu không còn dòng nào (sau khi xóa hoa / xóa kiểu bán).</summary>
+    public Task RemoveEmptyReceiptsAsync() =>
+        db.ImportReceipts.Where(r => !r.Lines.Any()).ExecuteDeleteAsync();
 }
