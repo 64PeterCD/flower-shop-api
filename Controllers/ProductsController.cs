@@ -194,8 +194,8 @@ public class ProductsController(AppDbContext db, PriceBook priceBook, ImageStore
             return ProductNotFound(id);
 
         var lines = await db.ImportLines.AsNoTracking()
-            .Where(l => l.Option.ProductId == id)
-            .Join(db.ImportReceipts, l => l.ReceiptId, r => r.Id, (l, r) => new { Line = l, Receipt = r, l.Option.Unit, l.Option.Label })
+            .Where(l => l.OptionId != null && l.Option!.ProductId == id)
+            .Join(db.ImportReceipts, l => l.ReceiptId, r => r.Id, (l, r) => new { Line = l, Receipt = r, l.Option!.Unit, l.Option!.Label })
             .OrderByDescending(x => x.Receipt.Id)
             .ThenBy(x => x.Line.Id)
             .Take(300)
@@ -206,7 +206,7 @@ public class ProductsController(AppDbContext db, PriceBook priceBook, ImageStore
                 x.Receipt.Code,
                 x.Receipt.ImportDate,
                 x.Receipt.CreatedAt,
-                x.Line.OptionId,
+                x.Line.OptionId!.Value,
                 ProductOption.NameOf(x.Unit, x.Label),
                 x.Line.Quantity,
                 x.Line.CostPrice,
@@ -231,8 +231,8 @@ public class ProductsController(AppDbContext db, PriceBook priceBook, ImageStore
     /// <summary>Ngày hoa về gần nhất của từng loại hoa (chỉ tính phiếu có số lượng).</summary>
     private Task<Dictionary<int, DateOnly?>> LastImportDatesAsync(int? productId = null) =>
         db.ImportLines
-            .Where(l => l.Quantity > 0 && (productId == null || l.Option.ProductId == productId))
-            .Join(db.ImportReceipts, l => l.ReceiptId, r => r.Id, (l, r) => new { l.Option.ProductId, r.ImportDate })
+            .Where(l => l.OptionId != null && l.Quantity > 0 && (productId == null || l.Option!.ProductId == productId))
+            .Join(db.ImportReceipts, l => l.ReceiptId, r => r.Id, (l, r) => new { l.Option!.ProductId, r.ImportDate })
             .GroupBy(x => x.ProductId)
             .Select(g => new { ProductId = g.Key, Date = g.Max(x => x.ImportDate) })
             .ToDictionaryAsync(x => x.ProductId, x => (DateOnly?)x.Date);

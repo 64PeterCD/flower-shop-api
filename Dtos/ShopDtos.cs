@@ -12,10 +12,13 @@ public record ShopDto(
     string? Address,
     string? OpeningHours,
     string? DeliveryNote,
+    string? LogoUrl,
     bool AcceptingOrders,
     bool DeliveryEnabled,
     string? PaymentQrUrl,
     string? PaymentInfo,
+    string? BankBin,
+    string? BankAccount,
     string[] Occasions,
     string[] Units,
     int MaxDaysAhead)
@@ -28,10 +31,13 @@ public record ShopDto(
         shop.Address,
         shop.OpeningHours,
         shop.DeliveryNote,
+        shop.LogoUrl,
         shop.AcceptingOrders,
         shop.DeliveryEnabled,
         shop.PaymentQrUrl,
         shop.PaymentInfo,
+        shop.BankBin,
+        shop.BankAccount,
         ShopRules.Occasions,
         ShopRules.Units,
         ShopRules.MaxDaysAhead);
@@ -67,6 +73,16 @@ public class ShopRequest
 
     [StringLength(200, ErrorMessage = "Thông tin chuyển khoản tối đa 200 ký tự.")]
     public string? PaymentInfo { get; set; }
+
+    [RegularExpression(@"^\d{6}$", ErrorMessage = "Mã ngân hàng không hợp lệ.")]
+    public string? BankBin { get; set; }
+
+    [RegularExpression(@"^[A-Za-z0-9]{4,19}$", ErrorMessage = "Số tài khoản gồm 4 đến 19 chữ số hoặc chữ cái, viết liền.")]
+    public string? BankAccount { get; set; }
+
+    /// <summary>Đường dẫn ảnh logo đã tải lên; để trống là dùng hình mặc định.</summary>
+    [StringLength(200)]
+    public string? LogoUrl { get; set; }
 
     public bool AcceptingOrders { get; set; } = true;
 

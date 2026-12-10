@@ -84,8 +84,9 @@ Chạy giao diện bằng `npm run dev:lan`, trên điện thoại mở `http://
 - **Không quản lý tồn kho.** Hoa hao hụt khó cập nhật nên chủ shop chỉ bật "Tạm hết" khi cần.
 - Giá nhập chỉ nằm trong DTO của endpoint `[Authorize(Roles = Admin)]`, gọi thẳng API công khai cũng không thấy.
 - Đổi giá ở trang "Hoa về" hay sửa trong thông tin hoa đều ghi vào lịch sử; hoàn tác được khi chưa có lần đổi giá mới hơn.
+- Doanh thu (`GET /api/reports/sales?from&to`, chủ shop): tính đơn đã thu tiền hoặc đã xong và không hủy; số tiền là `finalAmount` nếu chủ shop có ghi, không thì tạm tính theo bảng giá.
 - Ba cách nhận: **mua tại quầy** (`AtShop`, không bắt buộc tên / số điện thoại / giờ), tới shop lấy, giao tận nơi. Hai cách sau chọn "Càng sớm càng tốt" (hôm nay) hoặc giờ cụ thể `HH:mm`, đặt trước tối đa 60 ngày; giờ đã qua quá 10 phút bị từ chối (giờ Việt Nam).
-- Thanh toán: app chỉ **hiện** số tiền và mã QR chủ shop tải lên, không tự kiểm tra tiền vào. Chủ shop bấm "Đã nhận tiền" (`isPaid`).
+- Thanh toán: app chỉ **hiện** số tiền và mã QR (VietQR tạo từ ngân hàng + số tài khoản shop nhập, hoặc ảnh QR tải lên), không tự kiểm tra tiền vào. Chủ shop bấm "Đã nhận tiền" (`isPaid`).
 - Giá trong đơn được chốt lúc đặt, đổi giá sau đó không ảnh hưởng.
 - Lỗi trả theo chuẩn ProblemDetails, thông báo tiếng Việt.
 
@@ -99,9 +100,11 @@ Chạy giao diện bằng `npm run dev:lan`, trên điện thoại mở `http://
 
 ## Khi đưa lên hosting
 
+Các bước cụ thể (Railway + Cloudflare Pages): [docs/DUA-LEN-MANG.md](docs/DUA-LEN-MANG.md).
+
 - Bắt buộc HTTPS. Đặt `ConnectionStrings__DefaultConnection`, `Jwt__Key`, `Cors__AllowedOrigins__0` bằng biến môi trường.
 - Thư mục `uploads/` (`Uploads:Path`) phải nằm trên ổ đĩa **được giữ lại** qua các lần deploy, nếu không ảnh hoa sẽ mất.
-- Nếu đứng sau reverse proxy, cần cấu hình forwarded headers, nếu không mọi khách bị tính chung một IP khi giới hạn số lần.
+- Đứng sau reverse proxy thì đặt `Proxy__Enabled=true` (Dockerfile đã đặt sẵn), nếu không mọi khách bị tính chung một IP khi giới hạn số lần.
 - Sao lưu database định kỳ (`pg_dump`) cùng thư mục ảnh.
 
 ## Cấu trúc
@@ -119,4 +122,4 @@ Migrations/   sinh bởi dotnet ef
 
 ## Chưa có
 
-Cổng thanh toán tự xác nhận (QR điền sẵn số tiền), tự báo đơn mới qua tin nhắn / thông báo đẩy (app đang mở thì tự hỏi mỗi 15 giây), nhiều nhân viên với quyền riêng, báo cáo doanh thu, kiểm thử tự động nằm trong repo, cài đặt hosting.
+Cổng thanh toán tự xác nhận tiền đã vào, tự báo đơn mới qua tin nhắn / thông báo đẩy (app đang mở thì tự hỏi mỗi 15 giây), nhiều nhân viên với quyền riêng, báo cáo lãi lỗ, kiểm thử tự động nằm trong repo.

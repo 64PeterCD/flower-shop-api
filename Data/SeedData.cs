@@ -14,7 +14,8 @@ public static class SeedData
             new Category { Id = 3, Slug = "gio-hop", Name = "Giỏ, hộp & lẵng", Description = "Hoa cắm sẵn, đặt lên bàn là đẹp.", PetalColor = "#8fa8e8" },
             new Category { Id = 4, Slug = "khai-truong", Name = "Hoa khai trương", Description = "Kệ hoa chúc mừng trước cửa hàng.", PetalColor = "#ee8a33" },
             new Category { Id = 5, Slug = "hoa-cuoi", Name = "Hoa cưới", Description = "Hoa cầm tay, hoa cài áo cho ngày trọng đại.", PetalColor = "#e9c9d2" },
-            new Category { Id = 6, Slug = "hoa-chia-buon", Name = "Hoa chia buồn", Description = "Kệ hoa, vòng hoa viếng trang nghiêm.", PetalColor = "#e8e6f0" });
+            new Category { Id = 6, Slug = "hoa-chia-buon", Name = "Hoa chia buồn", Description = "Kệ hoa, vòng hoa viếng trang nghiêm.", PetalColor = "#e8e6f0" },
+            new Category { Id = 7, Slug = "phu-kien", Name = "Phụ kiện & quà", Description = "Gấu bông, bình cắm, thiệp và quà đi kèm.", PetalColor = "#c9a0dc" });
 
         modelBuilder.Entity<ShopSettings>().HasData(new ShopSettings
         {

@@ -105,6 +105,14 @@ namespace FlowerShop.Api.Migrations
                             Name = "Hoa chia buồn",
                             PetalColor = "#e8e6f0",
                             Slug = "hoa-chia-buon"
+                        },
+                        new
+                        {
+                            Id = 7,
+                            Description = "Gấu bông, bình cắm, thiệp và quà đi kèm.",
+                            Name = "Phụ kiện & quà",
+                            PetalColor = "#c9a0dc",
+                            Slug = "phu-kien"
                         });
                 });
 
@@ -120,8 +128,22 @@ namespace FlowerShop.Api.Migrations
                         .HasPrecision(18)
                         .HasColumnType("numeric(18,0)");
 
-                    b.Property<int>("OptionId")
+                    b.Property<string>("Group")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)");
+
+                    b.Property<string>("ItemName")
+                        .IsRequired()
+                        .HasMaxLength(120)
+                        .HasColumnType("character varying(120)");
+
+                    b.Property<int?>("OptionId")
                         .HasColumnType("integer");
+
+                    b.Property<string>("OptionName")
+                        .HasMaxLength(120)
+                        .HasColumnType("character varying(120)");
 
                     b.Property<decimal?>("PreviousCostPrice")
                         .HasPrecision(18)
@@ -219,6 +241,10 @@ namespace FlowerShop.Api.Migrations
                         .HasMaxLength(30)
                         .HasColumnType("character varying(30)");
 
+                    b.Property<decimal?>("FinalAmount")
+                        .HasPrecision(12)
+                        .HasColumnType("numeric(12,0)");
+
                     b.Property<string>("Fulfillment")
                         .IsRequired()
                         .HasMaxLength(20)
@@ -252,6 +278,9 @@ namespace FlowerShop.Api.Migrations
                         .HasMaxLength(500)
                         .HasColumnType("character varying(500)");
 
+                    b.Property<DateTime?>("SoldAt")
+                        .HasColumnType("timestamp with time zone");
+
                     b.Property<string>("Status")
                         .IsRequired()
                         .HasMaxLength(20)
@@ -261,6 +290,8 @@ namespace FlowerShop.Api.Migrations
                         .HasColumnType("timestamp with time zone");
 
                     b.HasKey("Id");
+
+                    b.HasIndex("SoldAt");
 
                     b.HasIndex("Status");
 
@@ -416,12 +447,24 @@ namespace FlowerShop.Api.Migrations
                         .HasMaxLength(200)
                         .HasColumnType("character varying(200)");
 
+                    b.Property<string>("BankAccount")
+                        .HasMaxLength(19)
+                        .HasColumnType("character varying(19)");
+
+                    b.Property<string>("BankBin")
+                        .HasMaxLength(6)
+                        .HasColumnType("character varying(6)");
+
                     b.Property<bool>("DeliveryEnabled")
                         .HasColumnType("boolean");
 
                     b.Property<string>("DeliveryNote")
                         .HasMaxLength(300)
                         .HasColumnType("character varying(300)");
+
+                    b.Property<string>("LogoUrl")
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)");
 
                     b.Property<string>("Name")
                         .IsRequired()
@@ -524,8 +567,7 @@ namespace FlowerShop.Api.Migrations
                     b.HasOne("FlowerShop.Api.Models.ProductOption", "Option")
                         .WithMany()
                         .HasForeignKey("OptionId")
-                        .OnDelete(DeleteBehavior.Cascade)
-                        .IsRequired();
+                        .OnDelete(DeleteBehavior.SetNull);
 
                     b.HasOne("FlowerShop.Api.Models.ImportReceipt", null)
                         .WithMany("Lines")

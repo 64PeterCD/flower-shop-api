@@ -1,5 +1,21 @@
 namespace FlowerShop.Api.Models;
 
+/// <summary>Loại của một dòng phiếu nhập, để chủ shop biết tiền đi vào đâu.</summary>
+public enum PurchaseGroup
+{
+    /// <summary>Hàng bán cho khách (hoa, phụ kiện... có trong bảng giá).</summary>
+    Goods,
+
+    /// <summary>Vật tư, nguyên liệu: giấy gói, ruy băng, xốp cắm...</summary>
+    Supply,
+
+    /// <summary>Kệ, dụng cụ, đồ dùng của shop.</summary>
+    Equipment,
+
+    /// <summary>Chi phí khác.</summary>
+    Other,
+}
+
 /// <summary>
 /// Một lần đổi giá: thường là lúc hoa về (ghi giá nhập, giá bán mới, có thể kèm số lượng mua về),
 /// hoặc khi chủ shop sửa giá trực tiếp. Các phiếu chính là lịch sử giá của từng kiểu bán.
@@ -30,9 +46,17 @@ public class ImportLine
 
     public int ReceiptId { get; set; }
 
-    public int OptionId { get; set; }
+    /// <summary>Cách bán trong bảng giá; null với vật tư / đồ dùng, hoặc khi hàng đó đã bị xóa.</summary>
+    public int? OptionId { get; set; }
 
-    public ProductOption Option { get; set; } = null!;
+    public ProductOption? Option { get; set; }
+
+    public PurchaseGroup Group { get; set; }
+
+    /// <summary>Tên chụp lại lúc nhập, nên xóa hàng khỏi bảng giá thì phiếu cũ vẫn đủ.</summary>
+    public string ItemName { get; set; } = string.Empty;
+
+    public string? OptionName { get; set; }
 
     /// <summary>Số lượng mua về (để chủ shop tự theo dõi tiền nhập). Bằng 0 nghĩa là chỉ đổi giá.</summary>
     public int Quantity { get; set; }

@@ -16,7 +16,7 @@ public static partial class ShopRules
     public const string WalkInName = "Khách tại quầy";
 
     /// <summary>Các kiểu bán: một loại hoa có thể bán theo nhiều kiểu (vd. theo cành và theo bó).</summary>
-    public static readonly string[] Units = ["cành", "bó", "giỏ", "hộp", "lẵng", "kệ", "chậu"];
+    public static readonly string[] Units = ["cành", "bó", "giỏ", "hộp", "lẵng", "kệ", "chậu", "cái"];
 
     /// <summary>Dịp tặng hoa khách chọn khi đặt.</summary>
     public static readonly string[] Occasions =

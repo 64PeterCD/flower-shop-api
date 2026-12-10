@@ -178,6 +178,10 @@ public class OrdersController(AppDbContext db) : ControllerBase
 
         order.Status = request.Status!.Value;
         order.IsPaid = request.IsPaid ?? order.IsPaid;
+        if (request.FinalAmount is not null)
+            order.FinalAmount = request.FinalAmount > 0 ? request.FinalAmount : null;
+        var sold = order.Status != OrderStatus.Cancelled && (order.IsPaid || order.Status == OrderStatus.Completed);
+        order.SoldAt = sold ? order.SoldAt ?? DateTime.UtcNow : null;
         order.DeliveryDate = request.DeliveryDate;
         order.DeliverySlot = request.DeliverySlot;
         order.Address = order.Fulfillment == Fulfillment.Delivery ? address : null;

@@ -24,11 +24,20 @@ public class ShopSettings
     /// <summary>Ghi chú giao hàng, ví dụ "Giao trong xã, phí 20.000đ".</summary>
     public string? DeliveryNote { get; set; }
 
+    /// <summary>Logo riêng của shop (ảnh đã tải lên); để trống thì dùng hình mặc định.</summary>
+    public string? LogoUrl { get; set; }
+
     /// <summary>Ảnh mã QR nhận chuyển khoản của shop, hiện cho khách mua tại quầy.</summary>
     public string? PaymentQrUrl { get; set; }
 
     /// <summary>Tên ngân hàng, số tài khoản, chủ tài khoản... để khách đối chiếu khi chuyển.</summary>
     public string? PaymentInfo { get; set; }
+
+    /// <summary>Mã ngân hàng (BIN, 6 số) để app tự tạo VietQR có sẵn số tiền.</summary>
+    public string? BankBin { get; set; }
+
+    /// <summary>Số tài khoản nhận tiền; đi cùng <see cref="BankBin"/>.</summary>
+    public string? BankAccount { get; set; }
 
     /// <summary>Tắt khi quá tải (Tết, 8/3...): khách vẫn xem bảng giá nhưng không gửi đơn được.</summary>
     public bool AcceptingOrders { get; set; } = true;

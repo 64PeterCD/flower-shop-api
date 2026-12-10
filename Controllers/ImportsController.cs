@@ -43,13 +43,25 @@ public class ImportsController(AppDbContext db, PriceBook priceBook) : Controlle
         else if (request.ImportDate < today.AddYears(-1))
             ModelState.AddModelError(nameof(request.ImportDate), "Chỉ ghi lùi tối đa một năm.");
 
-        if (request.Lines.GroupBy(l => l.OptionId).Any(g => g.Count() > 1))
+        if (request.Lines.Where(l => l.OptionId != null).GroupBy(l => l.OptionId).Any(g => g.Count() > 1))
             ModelState.AddModelError(nameof(request.Lines), "Một cách bán chỉ nên có một dòng.");
 
         if (request.Lines.Any(l => l.Quantity > 0 && l.CostPrice is null))
             ModelState.AddModelError(nameof(request.Lines), "Dòng có số lượng cần có giá nhập.");
 
-        var ids = request.Lines.Select(l => l.OptionId).Distinct().ToList();
+        foreach (var line in request.Lines.Where(l => l.OptionId == null))
+        {
+            if (ShopRules.Clean(line.Name) is null || line.Group is null or PurchaseGroup.Goods || line.Quantity <= 0 || line.CostPrice is null)
+            {
+                ModelState.AddModelError(nameof(request.Lines), "Vật tư, đồ dùng cần có loại, tên, số lượng và giá.");
+                break;
+            }
+        }
+
+        if (request.Lines.Any(l => l.OptionId != null && l.SalePrice < 500))
+            ModelState.AddModelError(nameof(request.Lines), "Giá bán tối thiểu 500đ.");
+
+        var ids = request.Lines.Where(l => l.OptionId != null).Select(l => l.OptionId!.Value).Distinct().ToList();
         var found = await db.ProductOptions.Where(o => ids.Contains(o.Id)).Select(o => o.Id).ToListAsync();
         if (ids.Except(found).Any())
             ModelState.AddModelError(nameof(request.Lines), "Có hoa vừa bị xóa. Tải lại trang rồi thử lại.");
@@ -68,9 +80,11 @@ public class ImportsController(AppDbContext db, PriceBook priceBook) : Controlle
                 Lines = request.Lines.Select(l => new ImportLine
                 {
                     OptionId = l.OptionId,
+                    Group = l.Group ?? PurchaseGroup.Goods,
+                    ItemName = l.OptionId == null ? ShopRules.Clean(l.Name)! : string.Empty, // hàng bán: PriceBook tự điền
                     Quantity = l.Quantity,
                     CostPrice = l.CostPrice,
-                    SalePrice = l.SalePrice,
+                    SalePrice = l.OptionId == null ? 0 : l.SalePrice,
                 }).ToList(),
             });
             await transaction.CommitAsync();
@@ -102,7 +116,7 @@ public class ImportsController(AppDbContext db, PriceBook priceBook) : Controlle
         await using var transaction = await db.Database.BeginTransactionAsync();
         var now = DateTime.UtcNow;
 
-        foreach (var line in receipt.Lines)
+        foreach (var line in receipt.Lines.Where(l => l.OptionId != null))
         {
             var previousSale = line.PreviousSalePrice;
             var previousCost = line.PreviousCostPrice;
@@ -120,18 +134,17 @@ public class ImportsController(AppDbContext db, PriceBook priceBook) : Controlle
         return NoContent();
     }
 
-    private IQueryable<ImportReceipt> Query() =>
-        db.ImportReceipts.AsNoTracking()
-            .Include(r => r.Lines).ThenInclude(l => l.Option).ThenInclude(o => o.Product);
+    private IQueryable<ImportReceipt> Query() => db.ImportReceipts.AsNoTracking().Include(r => r.Lines);
 
     private Task<Dictionary<int, int>> LatestReceiptPerOptionAsync() =>
         db.ImportLines
-            .GroupBy(l => l.OptionId)
+            .Where(l => l.OptionId != null)
+            .GroupBy(l => l.OptionId!.Value)
             .Select(g => new { OptionId = g.Key, ReceiptId = g.Max(l => l.ReceiptId) })
             .ToDictionaryAsync(x => x.OptionId, x => x.ReceiptId);
 
     private static bool CanUndo(ImportReceipt receipt, Dictionary<int, int> latest) =>
-        receipt.Lines.All(line => latest.GetValueOrDefault(line.OptionId) == receipt.Id);
+        receipt.Lines.All(line => line.OptionId == null || latest.GetValueOrDefault(line.OptionId.Value) == receipt.Id);
 
     private ObjectResult ReceiptNotFound(int id) => Problem(
         statusCode: StatusCodes.Status404NotFound,

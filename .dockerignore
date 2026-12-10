@@ -1,0 +1,9 @@
+bin/
+obj/
+uploads/
+.git/
+.vs/
+*.md
+docs/
+.env
+appsettings.Development.json

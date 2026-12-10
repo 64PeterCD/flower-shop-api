@@ -9,29 +9,34 @@ public class PriceBook(AppDbContext db)
 {
     /// <summary>
     /// Lưu phiếu rồi cập nhật giá. Gọi bên trong một transaction.
-    /// Mỗi dòng phải có OptionId trỏ tới kiểu bán tồn tại; giá cũ được chụp lại vào dòng phiếu để xem lịch sử và hoàn tác.
+    /// Dòng có OptionId phải trỏ tới kiểu bán tồn tại; giá cũ được chụp lại vào dòng phiếu để xem lịch sử và hoàn tác.
     /// </summary>
     public async Task<ImportReceipt> RecordAsync(ImportReceipt receipt)
     {
-        var ids = receipt.Lines.Select(line => line.OptionId).ToList();
-        var current = await db.ProductOptions.AsNoTracking()
+        var ids = receipt.Lines.Where(line => line.OptionId != null).Select(line => line.OptionId!.Value).ToList();
+        var current = await db.ProductOptions.AsNoTracking().Include(o => o.Product)
             .Where(o => ids.Contains(o.Id))
             .ToDictionaryAsync(o => o.Id);
 
-        foreach (var line in receipt.Lines)
+        var priced = receipt.Lines.Where(line => line.OptionId != null).ToList();
+        foreach (var line in priced)
         {
-            line.PreviousSalePrice = current[line.OptionId].Price;
-            line.PreviousCostPrice = current[line.OptionId].CostPrice;
+            var option = current[line.OptionId!.Value];
+            line.Group = PurchaseGroup.Goods;
+            line.ItemName = option.Product.Name;
+            line.OptionName = option.DisplayName;
+            line.PreviousSalePrice = option.Price;
+            line.PreviousCostPrice = option.CostPrice;
         }
 
         db.ImportReceipts.Add(receipt);
         await db.SaveChangesAsync();
 
         var now = DateTime.UtcNow;
-        foreach (var line in receipt.Lines)
+        foreach (var line in priced)
         {
             var sale = line.SalePrice;
-            var cost = line.CostPrice ?? current[line.OptionId].CostPrice;
+            var cost = line.CostPrice ?? current[line.OptionId!.Value].CostPrice;
             await db.ProductOptions
                 .Where(o => o.Id == line.OptionId)
                 .ExecuteUpdateAsync(set => set

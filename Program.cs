@@ -2,6 +2,7 @@ using System.Text.Json.Serialization;
 using FlowerShop.Api.Data;
 using FlowerShop.Api.Services;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
+using Microsoft.AspNetCore.HttpOverrides;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.FileProviders;
 using Microsoft.IdentityModel.Tokens;
@@ -89,7 +90,23 @@ builder.Services.AddCors(options =>
         .AllowAnyHeader()
         .AllowAnyMethod()));
 
+// 5. Trên hosting, request đi qua proxy: lấy IP và https thật của khách từ X-Forwarded-*, nếu không mọi khách
+//    bị tính chung một IP khi giới hạn số lần đặt / đăng nhập. Chỉ bật khi chắc chắn app nằm sau proxy.
+var behindProxy = builder.Configuration.GetValue("Proxy:Enabled", false);
+if (behindProxy)
+{
+    builder.Services.Configure<ForwardedHeadersOptions>(options =>
+    {
+        options.ForwardedHeaders = ForwardedHeaders.XForwardedFor | ForwardedHeaders.XForwardedProto;
+        options.KnownIPNetworks.Clear(); // địa chỉ proxy của hosting không cố định
+        options.KnownProxies.Clear();
+    });
+}
+
 var app = builder.Build();
+
+if (behindProxy)
+    app.UseForwardedHeaders();
 
 // Tạo / nâng cấp bảng khi khởi động: cài đặt cho shop mới chỉ cần chuỗi kết nối.
 if (app.Configuration.GetValue("Database:MigrateOnStartup", true) || args.Any(OwnerCommands.Names.Contains))

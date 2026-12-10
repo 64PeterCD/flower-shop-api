@@ -78,6 +78,12 @@ public class Order
     /// <summary>Chủ shop đánh dấu đã nhận tiền (app không tự kiểm tra được chuyển khoản).</summary>
     public bool IsPaid { get; set; }
 
+    /// <summary>Số tiền thật sự thu, chủ shop ghi khi khác tạm tính (hoa làm theo ý, bớt giá...).</summary>
+    public decimal? FinalAmount { get; set; }
+
+    /// <summary>Lúc đơn được tính là đã bán (đã thu tiền hoặc đã xong); dùng cho trang Doanh thu.</summary>
+    public DateTime? SoldAt { get; set; }
+
     public DateTime CreatedAt { get; set; } = DateTime.UtcNow;
 
     public DateTime UpdatedAt { get; set; } = DateTime.UtcNow;

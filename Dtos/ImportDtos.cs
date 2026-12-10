@@ -6,10 +6,11 @@ namespace FlowerShop.Api.Dtos;
 // Các DTO trong file này chứa GIÁ NHẬP nên chỉ được trả về từ endpoint [Authorize(Roles = Admin)].
 
 public record ImportLineDto(
-    int OptionId,
-    int ProductId,
-    string ProductName,
-    string OptionName,
+    int Id,
+    int? OptionId,
+    PurchaseGroup Group,
+    string ItemName,
+    string? OptionName,
     int Quantity,
     decimal? CostPrice,
     decimal SalePrice,
@@ -17,10 +18,11 @@ public record ImportLineDto(
     decimal? PreviousCostPrice)
 {
     public static ImportLineDto From(ImportLine line) => new(
+        line.Id,
         line.OptionId,
-        line.Option.ProductId,
-        line.Option.Product.Name,
-        line.Option.DisplayName,
+        line.Group,
+        line.ItemName,
+        line.OptionName,
         line.Quantity,
         line.CostPrice,
         line.SalePrice,
@@ -55,8 +57,15 @@ public record ImportReceiptDto(
 
 public class ImportLineRequest
 {
-    [Range(1, int.MaxValue, ErrorMessage = "Vui lòng chọn hoa.")]
-    public int OptionId { get; set; }
+    /// <summary>Hàng trong bảng giá. Bỏ trống với vật tư / đồ dùng.</summary>
+    [Range(1, int.MaxValue, ErrorMessage = "Vui lòng chọn hàng.")]
+    public int? OptionId { get; set; }
+
+    /// <summary>Loại của dòng không có trong bảng giá: Supply, Equipment hoặc Other.</summary>
+    public PurchaseGroup? Group { get; set; }
+
+    [StringLength(120, ErrorMessage = "Tên tối đa 120 ký tự.")]
+    public string? Name { get; set; }
 
     [Range(0, 100_000, ErrorMessage = "Số lượng phải từ 0 đến 100.000.")]
     public int Quantity { get; set; }
@@ -64,7 +73,7 @@ public class ImportLineRequest
     [Range(0, 100_000_000, ErrorMessage = "Giá nhập phải từ 0 đến 100.000.000 đồng.")]
     public decimal? CostPrice { get; set; }
 
-    [Range(500, 100_000_000, ErrorMessage = "Giá bán phải từ 500 đến 100.000.000 đồng.")]
+    [Range(0, 100_000_000, ErrorMessage = "Giá bán tối đa 100.000.000 đồng.")]
     public decimal SalePrice { get; set; }
 }
 

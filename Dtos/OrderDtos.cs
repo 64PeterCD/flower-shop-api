@@ -30,6 +30,7 @@ public record OrderDto(
     OrderStatus Status,
     bool IsPaid,
     decimal ItemsTotal,
+    decimal? FinalAmount,
     DateTime CreatedAt,
     DateTime UpdatedAt,
     List<OrderItemDto> Items)
@@ -54,6 +55,7 @@ public record OrderDto(
         order.Status,
         order.IsPaid,
         order.Items.Sum(item => item.Quantity * item.UnitPrice),
+        order.FinalAmount,
         order.CreatedAt,
         order.UpdatedAt,
         order.Items.OrderBy(item => item.Id).Select(OrderItemDto.From).ToList());
@@ -149,4 +151,8 @@ public class UpdateOrderRequest
 
     /// <summary>Bỏ trống thì giữ nguyên.</summary>
     public bool? IsPaid { get; set; }
+
+    /// <summary>Số tiền thật thu. Bỏ trống thì giữ nguyên, 0 là bỏ (tính theo bảng giá).</summary>
+    [Range(0, 100_000_000, ErrorMessage = "Số tiền từ 0 đến 100.000.000 đồng.")]
+    public decimal? FinalAmount { get; set; }
 }

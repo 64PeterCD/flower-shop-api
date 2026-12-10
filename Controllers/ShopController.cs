@@ -27,13 +27,26 @@ public class ShopController(AppDbContext db, ImageStore images) : ControllerBase
         if (qr is not null && !ImageStore.IsOwnUrl(qr))
             ModelState.AddModelError(nameof(request.PaymentQrUrl), "Ảnh QR không hợp lệ, hãy tải lại ảnh.");
 
+        var logo = ShopRules.Clean(request.LogoUrl);
+        if (logo is not null && !ImageStore.IsOwnUrl(logo))
+            ModelState.AddModelError(nameof(request.LogoUrl), "Ảnh logo không hợp lệ, hãy tải lại ảnh.");
+
+        var bin = ShopRules.Clean(request.BankBin);
+        var account = ShopRules.Clean(request.BankAccount);
+        if (bin is null != account is null)
+            ModelState.AddModelError(nameof(request.BankAccount), "Chọn ngân hàng và nhập số tài khoản (cả hai), hoặc để trống cả hai.");
+
         if (!ModelState.IsValid)
             return ValidationProblem(ModelState);
 
         var shop = await LoadAsync(db);
         var oldQr = shop.PaymentQrUrl;
+        var oldLogo = shop.LogoUrl;
+        shop.LogoUrl = logo;
         shop.PaymentQrUrl = qr;
         shop.PaymentInfo = ShopRules.Clean(request.PaymentInfo);
+        shop.BankBin = bin;
+        shop.BankAccount = account;
         shop.Name = request.Name.Trim();
         shop.Tagline = ShopRules.Clean(request.Tagline);
         shop.Phone = phone;
@@ -47,6 +60,8 @@ public class ShopController(AppDbContext db, ImageStore images) : ControllerBase
         await db.SaveChangesAsync();
         if (oldQr != qr)
             images.Delete(oldQr);
+        if (oldLogo != logo)
+            images.Delete(oldLogo);
         return ShopDto.From(shop);
     }
 

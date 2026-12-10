@@ -67,6 +67,8 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : DbContext(op
         modelBuilder.Entity<Order>(entity =>
         {
             entity.Property(o => o.CustomerName).HasMaxLength(100);
+            entity.Property(o => o.FinalAmount).HasPrecision(12, 0);
+            entity.HasIndex(o => o.SoldAt);
             entity.Property(o => o.Phone).HasMaxLength(20);
             entity.Property(o => o.Address).HasMaxLength(250);
             entity.Property(o => o.ReceiverName).HasMaxLength(100);
@@ -129,6 +131,9 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : DbContext(op
 
         modelBuilder.Entity<ImportLine>(entity =>
         {
+            entity.Property(l => l.Group).HasConversion<string>().HasMaxLength(20);
+            entity.Property(l => l.ItemName).HasMaxLength(120);
+            entity.Property(l => l.OptionName).HasMaxLength(120);
             entity.Property(l => l.CostPrice).HasPrecision(18, 0);
             entity.Property(l => l.SalePrice).HasPrecision(18, 0);
             entity.Property(l => l.PreviousCostPrice).HasPrecision(18, 0);
@@ -139,11 +144,11 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : DbContext(op
                 .HasForeignKey(l => l.ReceiptId)
                 .OnDelete(DeleteBehavior.Cascade);
 
-            // Xóa hẳn một kiểu bán thì xóa luôn lịch sử giá của nó (muốn giữ lịch sử thì chọn "Ngừng bán").
+            // Xóa hàng khỏi bảng giá không được làm mất tiền đã chi trong phiếu: chỉ bỏ liên kết.
             entity.HasOne(l => l.Option)
                 .WithMany()
                 .HasForeignKey(l => l.OptionId)
-                .OnDelete(DeleteBehavior.Cascade);
+                .OnDelete(DeleteBehavior.SetNull);
         });
 
         modelBuilder.Entity<ShopSettings>(entity =>
@@ -158,6 +163,9 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : DbContext(op
             entity.Property(s => s.DeliveryNote).HasMaxLength(300);
             entity.Property(s => s.PaymentQrUrl).HasMaxLength(200);
             entity.Property(s => s.PaymentInfo).HasMaxLength(200);
+            entity.Property(s => s.BankBin).HasMaxLength(6);
+            entity.Property(s => s.BankAccount).HasMaxLength(19);
+            entity.Property(s => s.LogoUrl).HasMaxLength(200);
         });
 
         SeedData.Apply(modelBuilder);
