@@ -78,7 +78,7 @@ namespace FlowerShop.Api.Migrations
                         {
                             Id = 3,
                             Description = "Hoa cắm sẵn, đặt lên bàn là đẹp.",
-                            Name = "Giỏ, hộp & lẵng",
+                            Name = "Giỏ, hộp và lẵng",
                             PetalColor = "#8fa8e8",
                             Slug = "gio-hop"
                         },
@@ -110,7 +110,7 @@ namespace FlowerShop.Api.Migrations
                         {
                             Id = 7,
                             Description = "Gấu bông, bình cắm, thiệp và quà đi kèm.",
-                            Name = "Phụ kiện & quà",
+                            Name = "Phụ kiện và quà",
                             PetalColor = "#c9a0dc",
                             Slug = "phu-kien"
                         });
