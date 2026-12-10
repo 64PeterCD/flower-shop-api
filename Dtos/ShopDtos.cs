@@ -14,10 +14,10 @@ public record ShopDto(
     string? DeliveryNote,
     bool AcceptingOrders,
     bool DeliveryEnabled,
-    string[] DeliverySlots,
+    string? PaymentQrUrl,
+    string? PaymentInfo,
     string[] Occasions,
     string[] Units,
-    int PrepMinutes,
     int MaxDaysAhead)
 {
     public static ShopDto From(ShopSettings shop) => new(
@@ -30,10 +30,10 @@ public record ShopDto(
         shop.DeliveryNote,
         shop.AcceptingOrders,
         shop.DeliveryEnabled,
-        ShopRules.DeliverySlots,
+        shop.PaymentQrUrl,
+        shop.PaymentInfo,
         ShopRules.Occasions,
         ShopRules.Units,
-        (int)ShopRules.PrepTime.TotalMinutes,
         ShopRules.MaxDaysAhead);
 }
 
@@ -60,6 +60,13 @@ public class ShopRequest
 
     [StringLength(300, ErrorMessage = "Ghi chú giao hàng tối đa 300 ký tự.")]
     public string? DeliveryNote { get; set; }
+
+    /// <summary>Đường dẫn ảnh QR đã tải lên qua POST /api/uploads/image; để trống là bỏ QR.</summary>
+    [StringLength(200)]
+    public string? PaymentQrUrl { get; set; }
+
+    [StringLength(200, ErrorMessage = "Thông tin chuyển khoản tối đa 200 ký tự.")]
+    public string? PaymentInfo { get; set; }
 
     public bool AcceptingOrders { get; set; } = true;
 

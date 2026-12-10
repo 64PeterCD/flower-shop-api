@@ -6,16 +6,14 @@ namespace FlowerShop.Api.Models;
 /// <summary>Quy tắc nghiệp vụ dùng chung của shop.</summary>
 public static partial class ShopRules
 {
-    /// <summary>Các khung giờ nhận hoa (lấy tại shop hoặc giao). Front-end đọc danh sách này qua GET /api/shop.</summary>
-    public static readonly string[] DeliverySlots =
-    [
-        "08:00 – 10:00",
-        "10:00 – 12:00",
-        "13:00 – 15:00",
-        "15:00 – 17:00",
-        "17:00 – 19:00",
-        "19:00 – 21:00",
-    ];
+    /// <summary>Khách cần gấp: shop làm ngay và báo lại giờ sớm nhất.</summary>
+    public const string AsapSlot = "Càng sớm càng tốt";
+
+    /// <summary>"Giờ nhận" của đơn mua tại quầy.</summary>
+    public const string AtShopSlot = "Tại quầy";
+
+    /// <summary>Tên ghi vào đơn khi khách tại quầy không để lại tên.</summary>
+    public const string WalkInName = "Khách tại quầy";
 
     /// <summary>Các kiểu bán: một loại hoa có thể bán theo nhiều kiểu (vd. theo cành và theo bó).</summary>
     public static readonly string[] Units = ["cành", "bó", "giỏ", "hộp", "lẵng", "kệ", "chậu"];
@@ -33,8 +31,8 @@ public static partial class ShopRules
         "Khác",
     ];
 
-    /// <summary>Đặt trong ngày thì phải trước giờ bắt đầu khung giờ ít nhất chừng này để shop kịp làm.</summary>
-    public static readonly TimeSpan PrepTime = TimeSpan.FromMinutes(60);
+    /// <summary>Cho phép giờ hẹn lùi vài phút: khách chọn giờ rồi mới điền xong thông tin.</summary>
+    public static readonly TimeSpan LateSubmitGrace = TimeSpan.FromMinutes(10);
 
     /// <summary>Đặt trước tối đa bao nhiêu ngày.</summary>
     public const int MaxDaysAhead = 60;
@@ -44,15 +42,20 @@ public static partial class ShopRules
 
     public static DateOnly TodayInVietnam => DateOnly.FromDateTime(NowInVietnam);
 
-    /// <summary>Khung giờ còn đặt được không: từ ngày mai luôn được; hôm nay phải còn đủ thời gian chuẩn bị.</summary>
-    public static bool IsSlotOpen(DateOnly date, string slot, DateTime nowInVietnam)
-    {
-        var today = DateOnly.FromDateTime(nowInVietnam);
-        if (date != today)
-            return date > today;
+    [GeneratedRegex(@"^([01]\d|2[0-3]):[0-5]\d$")]
+    private static partial Regex TimePattern();
 
-        var start = TimeOnly.ParseExact(slot[..5], "HH:mm", CultureInfo.InvariantCulture);
-        return nowInVietnam.TimeOfDay + PrepTime <= start.ToTimeSpan();
+    /// <summary>Giờ nhận khách được chọn: "càng sớm càng tốt" hoặc giờ cụ thể dạng 24 giờ "HH:mm".</summary>
+    public static bool IsValidTime(string slot) => slot == AsapSlot || TimePattern().IsMatch(slot);
+
+    /// <summary>Giờ hẹn hôm nay đã trôi qua chưa (ngày khác thì không xét giờ).</summary>
+    public static bool IsTimePassed(DateOnly date, string slot, DateTime nowInVietnam)
+    {
+        if (slot == AsapSlot || date != DateOnly.FromDateTime(nowInVietnam))
+            return false;
+
+        var time = TimeOnly.ParseExact(slot, "HH:mm", CultureInfo.InvariantCulture);
+        return time.ToTimeSpan() < nowInVietnam.TimeOfDay - LateSubmitGrace;
     }
 
     // Di động 10 số, máy bàn 11 số; luôn bắt đầu bằng 0 sau khi chuẩn hóa.

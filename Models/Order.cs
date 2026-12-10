@@ -23,6 +23,9 @@ public enum Fulfillment
 
     /// <summary>Shop giao tận nơi.</summary>
     Delivery,
+
+    /// <summary>Khách đang đứng ở shop: lấy ngay và trả tiền luôn.</summary>
+    AtShop,
 }
 
 /// <summary>Đơn khách gửi từ bảng giá online (không cần tài khoản).</summary>
@@ -35,7 +38,7 @@ public class Order
 
     public string CustomerName { get; set; } = string.Empty;
 
-    /// <summary>Số điện thoại đã chuẩn hóa (0xxxxxxxxx).</summary>
+    /// <summary>Số điện thoại đã chuẩn hóa (0xxxxxxxxx). Rỗng khi khách mua tại quầy không để lại số.</summary>
     public string Phone { get; set; } = string.Empty;
 
     public Fulfillment Fulfillment { get; set; }
@@ -51,6 +54,7 @@ public class Order
     /// <summary>Ngày nhận hoa (lấy hoặc giao).</summary>
     public DateOnly DeliveryDate { get; set; }
 
+    /// <summary>Giờ nhận "HH:mm", hoặc <see cref="ShopRules.AsapSlot"/> / <see cref="ShopRules.AtShopSlot"/>. Đơn cũ còn lưu khung giờ.</summary>
     public string DeliverySlot { get; set; } = string.Empty;
 
     public string? Occasion { get; set; }
@@ -70,6 +74,9 @@ public class Order
     public string? ShopNote { get; set; }
 
     public OrderStatus Status { get; set; } = OrderStatus.New;
+
+    /// <summary>Chủ shop đánh dấu đã nhận tiền (app không tự kiểm tra được chuyển khoản).</summary>
+    public bool IsPaid { get; set; }
 
     public DateTime CreatedAt { get; set; } = DateTime.UtcNow;
 

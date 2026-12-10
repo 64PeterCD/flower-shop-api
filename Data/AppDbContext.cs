@@ -156,6 +156,8 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : DbContext(op
             entity.Property(s => s.Address).HasMaxLength(200);
             entity.Property(s => s.OpeningHours).HasMaxLength(120);
             entity.Property(s => s.DeliveryNote).HasMaxLength(300);
+            entity.Property(s => s.PaymentQrUrl).HasMaxLength(200);
+            entity.Property(s => s.PaymentInfo).HasMaxLength(200);
         });
 
         SeedData.Apply(modelBuilder);

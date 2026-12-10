@@ -64,7 +64,7 @@ Chạy giao diện bằng `npm run dev:lan`, trên điện thoại mở `http://
 | Method | URL | Chức năng | Quyền |
 |---|---|---|---|
 | GET | `/api/menu` | Toàn bộ bảng giá: thông tin shop, nhóm hoa, hoa, các cách bán. **Không có giá nhập** | Mở |
-| GET | `/api/shop` | Thông tin shop, khung giờ, dịp tặng, đơn vị bán | Mở |
+| GET | `/api/shop` | Thông tin shop (kèm mã QR nhận tiền), dịp tặng, đơn vị bán | Mở |
 | GET | `/api/categories` | Nhóm hoa | Mở |
 | POST | `/api/orders` | Khách gửi đơn (giá tính lại ở server theo bảng giá lúc đặt) | Mở, giới hạn số lần theo IP |
 | POST | `/api/auth/login` | Đăng nhập bằng số điện thoại | Mở, giới hạn số lần |
@@ -84,7 +84,9 @@ Chạy giao diện bằng `npm run dev:lan`, trên điện thoại mở `http://
 - **Không quản lý tồn kho.** Hoa hao hụt khó cập nhật nên chủ shop chỉ bật "Tạm hết" khi cần.
 - Giá nhập chỉ nằm trong DTO của endpoint `[Authorize(Roles = Admin)]`, gọi thẳng API công khai cũng không thấy.
 - Đổi giá ở trang "Hoa về" hay sửa trong thông tin hoa đều ghi vào lịch sử; hoàn tác được khi chưa có lần đổi giá mới hơn.
-- Đơn: tối đa đặt trước 60 ngày, đơn trong ngày cần cách khung giờ ít nhất 60 phút (giờ Việt Nam). Giá trong đơn được chốt lúc đặt, đổi giá sau đó không ảnh hưởng.
+- Ba cách nhận: **mua tại quầy** (`AtShop`, không bắt buộc tên / số điện thoại / giờ), tới shop lấy, giao tận nơi. Hai cách sau chọn "Càng sớm càng tốt" (hôm nay) hoặc giờ cụ thể `HH:mm`, đặt trước tối đa 60 ngày; giờ đã qua quá 10 phút bị từ chối (giờ Việt Nam).
+- Thanh toán: app chỉ **hiện** số tiền và mã QR chủ shop tải lên, không tự kiểm tra tiền vào. Chủ shop bấm "Đã nhận tiền" (`isPaid`).
+- Giá trong đơn được chốt lúc đặt, đổi giá sau đó không ảnh hưởng.
 - Lỗi trả theo chuẩn ProblemDetails, thông báo tiếng Việt.
 
 ## Bảo mật
@@ -117,4 +119,4 @@ Migrations/   sinh bởi dotnet ef
 
 ## Chưa có
 
-Thanh toán online, tự báo đơn mới qua tin nhắn / thông báo đẩy (app đang mở thì tự hỏi mỗi phút), nhiều nhân viên với quyền riêng, báo cáo doanh thu, kiểm thử tự động nằm trong repo, cài đặt hosting.
+Cổng thanh toán tự xác nhận (QR điền sẵn số tiền), tự báo đơn mới qua tin nhắn / thông báo đẩy (app đang mở thì tự hỏi mỗi 15 giây), nhiều nhân viên với quyền riêng, báo cáo doanh thu, kiểm thử tự động nằm trong repo, cài đặt hosting.

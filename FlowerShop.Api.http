@@ -22,7 +22,7 @@ Content-Type: application/json
   "phone": "0987654321",
   "fulfillment": "Pickup",
   "deliveryDate": "2026-12-20",
-  "deliverySlot": "08:00 – 10:00",
+  "deliverySlot": "08:30",
   "cardMessage": "Chúc mừng sinh nhật",
   "items": [ { "optionId": 1, "quantity": 2 } ]
 }
@@ -37,7 +37,7 @@ Content-Type: application/json
   "fulfillment": "Delivery",
   "address": "Số 1 đường Hoa, xã An Bình",
   "deliveryDate": "2026-12-20",
-  "deliverySlot": "15:00 – 17:00",
+  "deliverySlot": "15:00",
   "occasion": "Sinh nhật",
   "budget": 300000,
   "items": []
@@ -106,6 +106,7 @@ Content-Type: application/json
 {
   "status": "Preparing",
   "deliveryDate": "2026-12-20",
-  "deliverySlot": "08:00 – 10:00",
-  "shopNote": "Khách đã chốt qua Zalo"
+  "deliverySlot": "08:30",
+  "shopNote": "Khách đã chốt qua Zalo",
+  "isPaid": true
 }

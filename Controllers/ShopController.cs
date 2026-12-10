@@ -1,6 +1,7 @@
 using FlowerShop.Api.Data;
 using FlowerShop.Api.Dtos;
 using FlowerShop.Api.Models;
+using FlowerShop.Api.Services;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
@@ -9,7 +10,7 @@ namespace FlowerShop.Api.Controllers;
 
 [ApiController]
 [Route("api/[controller]")]
-public class ShopController(AppDbContext db) : ControllerBase
+public class ShopController(AppDbContext db, ImageStore images) : ControllerBase
 {
     /// <summary>GET /api/shop — tên, số điện thoại, Zalo, giờ mở cửa... cho bảng giá.</summary>
     [HttpGet]
@@ -22,10 +23,17 @@ public class ShopController(AppDbContext db) : ControllerBase
     {
         var phone = OptionalPhone(request.Phone, nameof(request.Phone));
         var zalo = OptionalPhone(request.ZaloPhone, nameof(request.ZaloPhone));
+        var qr = ShopRules.Clean(request.PaymentQrUrl);
+        if (qr is not null && !ImageStore.IsOwnUrl(qr))
+            ModelState.AddModelError(nameof(request.PaymentQrUrl), "Ảnh QR không hợp lệ, hãy tải lại ảnh.");
+
         if (!ModelState.IsValid)
             return ValidationProblem(ModelState);
 
         var shop = await LoadAsync(db);
+        var oldQr = shop.PaymentQrUrl;
+        shop.PaymentQrUrl = qr;
+        shop.PaymentInfo = ShopRules.Clean(request.PaymentInfo);
         shop.Name = request.Name.Trim();
         shop.Tagline = ShopRules.Clean(request.Tagline);
         shop.Phone = phone;
@@ -37,6 +45,8 @@ public class ShopController(AppDbContext db) : ControllerBase
         shop.DeliveryEnabled = request.DeliveryEnabled;
         shop.UpdatedAt = DateTime.UtcNow;
         await db.SaveChangesAsync();
+        if (oldQr != qr)
+            images.Delete(oldQr);
         return ShopDto.From(shop);
     }
 

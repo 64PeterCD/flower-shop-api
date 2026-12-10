@@ -31,8 +31,15 @@ public class OrdersController(AppDbContext db) : ControllerBase
                 detail: $"Shop đang tạm ngưng nhận đơn online.{call}");
         }
 
+        // Mua tại quầy: khách đứng ngay đó nên không bắt buộc tên, số điện thoại, ngày giờ.
+        var atShop = request.Fulfillment == Fulfillment.AtShop;
+
+        var name = ShopRules.Clean(request.CustomerName) ?? (atShop ? ShopRules.WalkInName : null);
+        if (name is null)
+            ModelState.AddModelError(nameof(request.CustomerName), "Vui lòng nhập tên.");
+
         var phone = ShopRules.NormalizePhone(request.Phone);
-        if (phone is null)
+        if (phone is null && !(atShop && string.IsNullOrWhiteSpace(request.Phone)))
             ModelState.AddModelError(nameof(request.Phone), "Số điện thoại không hợp lệ (10 số, bắt đầu bằng 0).");
 
         string? receiverPhone = null;
@@ -52,7 +59,10 @@ public class OrdersController(AppDbContext db) : ControllerBase
                 ModelState.AddModelError(nameof(request.Address), "Vui lòng nhập địa chỉ giao hoa.");
         }
 
-        ValidateSchedule(request.DeliveryDate, request.DeliverySlot, checkPast: true);
+        var date = atShop ? ShopRules.TodayInVietnam : request.DeliveryDate;
+        var time = atShop ? ShopRules.AtShopSlot : request.DeliverySlot ?? string.Empty;
+        if (!atShop)
+            ValidateSchedule(date, time);
 
         var occasion = ShopRules.Clean(request.Occasion);
         if (occasion is not null && !ShopRules.Occasions.Contains(occasion))
@@ -84,14 +94,14 @@ public class OrdersController(AppDbContext db) : ControllerBase
 
         var order = new Order
         {
-            CustomerName = request.CustomerName.Trim(),
-            Phone = phone!,
+            CustomerName = name!,
+            Phone = phone ?? string.Empty,
             Fulfillment = request.Fulfillment!.Value,
             Address = request.Fulfillment == Fulfillment.Delivery ? address : null,
             ReceiverName = ShopRules.Clean(request.ReceiverName),
             ReceiverPhone = receiverPhone,
-            DeliveryDate = request.DeliveryDate,
-            DeliverySlot = request.DeliverySlot,
+            DeliveryDate = date,
+            DeliverySlot = time,
             Occasion = occasion,
             Budget = request.Budget,
             ColorPreference = ShopRules.Clean(request.ColorPreference),
@@ -155,9 +165,9 @@ public class OrdersController(AppDbContext db) : ControllerBase
         if (order is null)
             return OrderNotFound(id);
 
-        // Chỉ kiểm tra "không ở quá khứ" khi đổi ngày/giờ, để vẫn đổi được trạng thái đơn đã trễ hẹn.
-        var scheduleChanged = request.DeliveryDate != order.DeliveryDate || request.DeliverySlot != order.DeliverySlot;
-        ValidateSchedule(request.DeliveryDate, request.DeliverySlot, checkPast: scheduleChanged);
+        // Chỉ kiểm tra ngày giờ khi đổi, để vẫn đổi được trạng thái đơn đã trễ hẹn, đơn tại quầy, đơn theo khung giờ cũ.
+        if (request.DeliveryDate != order.DeliveryDate || request.DeliverySlot != order.DeliverySlot)
+            ValidateSchedule(request.DeliveryDate, request.DeliverySlot);
 
         var address = ShopRules.Clean(request.Address);
         if (order.Fulfillment == Fulfillment.Delivery && address is null)
@@ -167,6 +177,7 @@ public class OrdersController(AppDbContext db) : ControllerBase
             return ValidationProblem(ModelState);
 
         order.Status = request.Status!.Value;
+        order.IsPaid = request.IsPaid ?? order.IsPaid;
         order.DeliveryDate = request.DeliveryDate;
         order.DeliverySlot = request.DeliverySlot;
         order.Address = order.Fulfillment == Fulfillment.Delivery ? address : null;
@@ -204,11 +215,11 @@ public class OrdersController(AppDbContext db) : ControllerBase
         title: "Không tìm thấy đơn",
         detail: $"Không có đơn nào với mã {id}.");
 
-    private void ValidateSchedule(DateOnly date, string slot, bool checkPast)
+    private void ValidateSchedule(DateOnly date, string slot)
     {
-        if (!ShopRules.DeliverySlots.Contains(slot))
+        if (!ShopRules.IsValidTime(slot))
         {
-            ModelState.AddModelError(nameof(CreateOrderRequest.DeliverySlot), "Khung giờ không hợp lệ.");
+            ModelState.AddModelError(nameof(CreateOrderRequest.DeliverySlot), "Vui lòng chọn giờ nhận.");
             return;
         }
 
@@ -218,15 +229,15 @@ public class OrdersController(AppDbContext db) : ControllerBase
             return;
         }
 
-        if (!checkPast)
-            return;
-
         var now = ShopRules.NowInVietnam;
-        if (date > DateOnly.FromDateTime(now).AddDays(ShopRules.MaxDaysAhead))
+        var today = DateOnly.FromDateTime(now);
+        if (date > today.AddDays(ShopRules.MaxDaysAhead))
             ModelState.AddModelError(nameof(CreateOrderRequest.DeliveryDate), $"Chỉ nhận đặt trước tối đa {ShopRules.MaxDaysAhead} ngày.");
-        else if (date < DateOnly.FromDateTime(now))
+        else if (date < today)
             ModelState.AddModelError(nameof(CreateOrderRequest.DeliveryDate), "Ngày nhận hoa đã qua.");
-        else if (!ShopRules.IsSlotOpen(date, slot, now))
-            ModelState.AddModelError(nameof(CreateOrderRequest.DeliverySlot), "Khung giờ này đã qua hoặc quá gấp, hãy chọn khung giờ sau.");
+        else if (slot == ShopRules.AsapSlot && date != today)
+            ModelState.AddModelError(nameof(CreateOrderRequest.DeliverySlot), "\"Càng sớm càng tốt\" chỉ dùng cho hôm nay, hãy chọn giờ cụ thể.");
+        else if (ShopRules.IsTimePassed(date, slot, now))
+            ModelState.AddModelError(nameof(CreateOrderRequest.DeliverySlot), "Giờ này đã qua, hãy chọn giờ khác.");
     }
 }

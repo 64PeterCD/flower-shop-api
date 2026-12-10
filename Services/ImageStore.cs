@@ -20,6 +20,9 @@ public partial class ImageStore
     [GeneratedRegex(@"^/uploads/([a-f0-9]{32}\.(jpg|png|webp))$")]
     private static partial Regex OwnUrl();
 
+    /// <summary>Đúng là đường dẫn ảnh do app này lưu (không nhận link ngoài).</summary>
+    public static bool IsOwnUrl(string url) => OwnUrl().IsMatch(url);
+
     /// <summary>Nhận dạng ảnh theo vài byte đầu (không tin đuôi file hay Content-Type trình duyệt gửi).</summary>
     public static string? DetectExtension(ReadOnlySpan<byte> head)
     {

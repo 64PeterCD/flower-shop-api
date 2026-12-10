@@ -28,6 +28,7 @@ public record OrderDto(
     string? Note,
     string? ShopNote,
     OrderStatus Status,
+    bool IsPaid,
     decimal ItemsTotal,
     DateTime CreatedAt,
     DateTime UpdatedAt,
@@ -51,6 +52,7 @@ public record OrderDto(
         order.Note,
         order.ShopNote,
         order.Status,
+        order.IsPaid,
         order.Items.Sum(item => item.Quantity * item.UnitPrice),
         order.CreatedAt,
         order.UpdatedAt,
@@ -58,10 +60,12 @@ public record OrderDto(
 }
 
 /// <summary>Trả cho khách sau khi gửi đơn: mã đơn và giá tính theo bảng giá lúc đặt.</summary>
-public record OrderPlacedDto(string Code, decimal ItemsTotal, DateTime CreatedAt, List<OrderItemDto> Items)
+public record OrderPlacedDto(string Code, DateOnly DeliveryDate, string DeliverySlot, decimal ItemsTotal, DateTime CreatedAt, List<OrderItemDto> Items)
 {
     public static OrderPlacedDto From(Order order) => new(
         order.Code,
+        order.DeliveryDate,
+        order.DeliverySlot,
         order.Items.Sum(item => item.Quantity * item.UnitPrice),
         order.CreatedAt,
         order.Items.Select(OrderItemDto.From).ToList());
@@ -79,15 +83,15 @@ public class CreateOrderItemRequest
 /// <summary>Khách gửi đơn từ bảng giá (POST /api/orders). Có thể chọn món, hoặc chỉ ghi ngân sách để shop làm theo ý.</summary>
 public class CreateOrderRequest
 {
-    [Required(ErrorMessage = "Vui lòng nhập tên.")]
+    /// <summary>Bắt buộc, trừ khi mua tại quầy.</summary>
     [StringLength(100, ErrorMessage = "Tên tối đa 100 ký tự.")]
-    public string CustomerName { get; set; } = string.Empty;
+    public string? CustomerName { get; set; }
 
-    [Required(ErrorMessage = "Vui lòng nhập số điện thoại.")]
+    /// <summary>Bắt buộc, trừ khi mua tại quầy.</summary>
     [StringLength(20, ErrorMessage = "Số điện thoại tối đa 20 ký tự.")]
-    public string Phone { get; set; } = string.Empty;
+    public string? Phone { get; set; }
 
-    [Required(ErrorMessage = "Vui lòng chọn lấy tại shop hay giao tận nơi.")]
+    [Required(ErrorMessage = "Vui lòng chọn cách nhận hoa.")]
     public Fulfillment? Fulfillment { get; set; }
 
     [StringLength(250, ErrorMessage = "Địa chỉ tối đa 250 ký tự.")]
@@ -99,10 +103,12 @@ public class CreateOrderRequest
     [StringLength(20, ErrorMessage = "Số điện thoại người nhận tối đa 20 ký tự.")]
     public string? ReceiverPhone { get; set; }
 
+    /// <summary>Bỏ qua khi mua tại quầy.</summary>
     public DateOnly DeliveryDate { get; set; }
 
-    [Required(ErrorMessage = "Vui lòng chọn khung giờ.")]
-    public string DeliverySlot { get; set; } = string.Empty;
+    /// <summary>"Càng sớm càng tốt" hoặc "HH:mm". Bỏ qua khi mua tại quầy.</summary>
+    [StringLength(30)]
+    public string? DeliverySlot { get; set; }
 
     [StringLength(40)]
     public string? Occasion { get; set; }
@@ -131,7 +137,8 @@ public class UpdateOrderRequest
 
     public DateOnly DeliveryDate { get; set; }
 
-    [Required(ErrorMessage = "Vui lòng chọn khung giờ.")]
+    [Required(ErrorMessage = "Vui lòng chọn giờ nhận.")]
+    [StringLength(30)]
     public string DeliverySlot { get; set; } = string.Empty;
 
     [StringLength(250, ErrorMessage = "Địa chỉ tối đa 250 ký tự.")]
@@ -139,4 +146,7 @@ public class UpdateOrderRequest
 
     [StringLength(500, ErrorMessage = "Ghi chú tối đa 500 ký tự.")]
     public string? ShopNote { get; set; }
+
+    /// <summary>Bỏ trống thì giữ nguyên.</summary>
+    public bool? IsPaid { get; set; }
 }
