@@ -31,6 +31,11 @@ public class ShopController(AppDbContext db, ImageStore images) : ControllerBase
         if (logo is not null && !ImageStore.IsOwnUrl(logo))
             ModelState.AddModelError(nameof(request.LogoUrl), "Ảnh logo không hợp lệ, hãy tải lại ảnh.");
 
+        // Link này hiện cho khách bấm, nên chỉ nhận link Google Maps.
+        var map = ShopRules.Clean(request.MapUrl);
+        if (map is not null && !IsGoogleMapsUrl(map))
+            ModelState.AddModelError(nameof(request.MapUrl), "Dán link chia sẻ từ Google Maps (bắt đầu bằng https://maps.app.goo.gl/...).");
+
         var bin = ShopRules.Clean(request.BankBin);
         var account = ShopRules.Clean(request.BankAccount);
         if (bin is null != account is null)
@@ -43,6 +48,7 @@ public class ShopController(AppDbContext db, ImageStore images) : ControllerBase
         var oldQr = shop.PaymentQrUrl;
         var oldLogo = shop.LogoUrl;
         shop.LogoUrl = logo;
+        shop.MapUrl = map;
         shop.PaymentQrUrl = qr;
         shop.PaymentInfo = ShopRules.Clean(request.PaymentInfo);
         shop.BankBin = bin;
@@ -64,6 +70,12 @@ public class ShopController(AppDbContext db, ImageStore images) : ControllerBase
             images.Delete(oldLogo);
         return ShopDto.From(shop);
     }
+
+    private static bool IsGoogleMapsUrl(string value) =>
+        Uri.TryCreate(value, UriKind.Absolute, out var url)
+        && url.Scheme == Uri.UriSchemeHttps
+        && (url.Host is "maps.app.goo.gl" or "maps.google.com"
+            || (url.Host is "www.google.com" or "google.com" or "www.google.com.vn" or "goo.gl" && url.AbsolutePath.StartsWith("/maps")));
 
     /// <summary>Dòng thông tin shop luôn có (seed Id = 1); nếu lỡ bị xóa thì tạo lại mặc định.</summary>
     public static async Task<ShopSettings> LoadAsync(AppDbContext db)

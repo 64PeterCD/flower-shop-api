@@ -24,6 +24,9 @@ public class ShopSettings
     /// <summary>Ghi chú giao hàng, ví dụ "Giao trong xã, phí 20.000đ".</summary>
     public string? DeliveryNote { get; set; }
 
+    /// <summary>Link Google Maps của shop, cho nút "Chỉ đường".</summary>
+    public string? MapUrl { get; set; }
+
     /// <summary>Logo riêng của shop (ảnh đã tải lên); để trống thì dùng hình mặc định.</summary>
     public string? LogoUrl { get; set; }
 

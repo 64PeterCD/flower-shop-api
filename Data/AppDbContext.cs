@@ -166,6 +166,7 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : DbContext(op
             entity.Property(s => s.BankBin).HasMaxLength(6);
             entity.Property(s => s.BankAccount).HasMaxLength(19);
             entity.Property(s => s.LogoUrl).HasMaxLength(200);
+            entity.Property(s => s.MapUrl).HasMaxLength(500);
         });
 
         SeedData.Apply(modelBuilder);

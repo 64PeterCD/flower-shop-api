@@ -21,7 +21,8 @@ public record ShopDto(
     string? BankAccount,
     string[] Occasions,
     string[] Units,
-    int MaxDaysAhead)
+    int MaxDaysAhead,
+    string? MapUrl)
 {
     public static ShopDto From(ShopSettings shop) => new(
         shop.Name,
@@ -40,7 +41,8 @@ public record ShopDto(
         shop.BankAccount,
         ShopRules.Occasions,
         ShopRules.Units,
-        ShopRules.MaxDaysAhead);
+        ShopRules.MaxDaysAhead,
+        shop.MapUrl);
 }
 
 public class ShopRequest
@@ -66,6 +68,9 @@ public class ShopRequest
 
     [StringLength(300, ErrorMessage = "Ghi chú giao hàng tối đa 300 ký tự.")]
     public string? DeliveryNote { get; set; }
+
+    [StringLength(500, ErrorMessage = "Link bản đồ tối đa 500 ký tự.")]
+    public string? MapUrl { get; set; }
 
     /// <summary>Đường dẫn ảnh QR đã tải lên qua POST /api/uploads/image; để trống là bỏ QR.</summary>
     [StringLength(200)]
