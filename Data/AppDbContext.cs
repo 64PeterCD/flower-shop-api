@@ -41,6 +41,7 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : DbContext(op
             entity.Property(p => p.Flowers).HasMaxLength(200);
             entity.Property(p => p.PetalColor).HasMaxLength(7);
             entity.Property(p => p.ImageUrl).HasMaxLength(200);
+            entity.Property(p => p.Occasions).HasDefaultValueSql("'{}'::text[]");
 
             // Không cho xóa danh mục còn hoa.
             entity.HasOne(p => p.Category)
@@ -167,6 +168,9 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : DbContext(op
             entity.Property(s => s.BankAccount).HasMaxLength(19);
             entity.Property(s => s.LogoUrl).HasMaxLength(200);
             entity.Property(s => s.MapUrl).HasMaxLength(500);
+            entity.Property(s => s.Highlights).HasMaxLength(300);
+            entity.Property(s => s.Policy).HasMaxLength(6000);
+            entity.Property(s => s.GoogleRating).HasPrecision(2, 1);
         });
 
         SeedData.Apply(modelBuilder);

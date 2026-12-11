@@ -24,6 +24,9 @@ public class Product
     /// <summary>Ngừng bán: không hiện trên bảng giá, vẫn giữ lịch sử giá.</summary>
     public bool IsHidden { get; set; }
 
+    /// <summary>Dịp hợp tặng (Sinh nhật, Khai trương...), để khách lọc theo dịp. Lấy trong ShopRules.GiftOccasions.</summary>
+    public List<string> Occasions { get; set; } = [];
+
     public int CategoryId { get; set; }
 
     public Category Category { get; set; } = null!;

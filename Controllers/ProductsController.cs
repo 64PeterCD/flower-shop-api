@@ -247,12 +247,16 @@ public class ProductsController(AppDbContext db, PriceBook priceBook, ImageStore
         product.IsSoldOut = request.IsSoldOut;
         product.IsHidden = request.IsHidden;
         product.CategoryId = request.CategoryId;
+        // Giữ đúng thứ tự trong danh sách dịp để bảng giá hiện thống nhất.
+        product.Occasions = ShopRules.GiftOccasions.Where(request.Occasions.Contains).ToList();
     }
 
     private async Task ValidateAsync(ProductRequest request, Product? existing)
     {
         if (!await db.Categories.AnyAsync(c => c.Id == request.CategoryId))
             ModelState.AddModelError(nameof(request.CategoryId), "Nhóm hoa không tồn tại.");
+        if (request.Occasions.Any(o => !ShopRules.GiftOccasions.Contains(o)))
+            ModelState.AddModelError(nameof(request.Occasions), "Dịp tặng không hợp lệ.");
 
         for (var i = 0; i < request.Options.Count; i++)
         {

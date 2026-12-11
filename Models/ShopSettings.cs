@@ -27,6 +27,18 @@ public class ShopSettings
     /// <summary>Link Google Maps của shop, cho nút "Chỉ đường".</summary>
     public string? MapUrl { get; set; }
 
+    /// <summary>Vài dòng cam kết hiện cạnh nút đặt hoa, mỗi dòng một ý (vd "Gọi xác nhận trước khi giao").</summary>
+    public string? Highlights { get; set; }
+
+    /// <summary>Chính sách đổi hoa, giao nhận, bảo mật do chủ shop viết; trống thì trang dùng bản mẫu.</summary>
+    public string? Policy { get; set; }
+
+    /// <summary>Điểm đánh giá trên Google Maps (chủ shop tự nhập), vd 5,0.</summary>
+    public decimal? GoogleRating { get; set; }
+
+    /// <summary>Số lượt đánh giá trên Google Maps.</summary>
+    public int? GoogleReviewCount { get; set; }
+
     /// <summary>Logo riêng của shop (ảnh đã tải lên); để trống thì dùng hình mặc định.</summary>
     public string? LogoUrl { get; set; }
 

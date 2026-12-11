@@ -19,6 +19,7 @@ public record MenuProductDto(
     string PetalColor,
     string? ImageUrl,
     bool IsSoldOut,
+    List<string> Occasions,
     List<OptionDto> Options)
 {
     public static MenuProductDto From(Product product) => new(
@@ -29,6 +30,7 @@ public record MenuProductDto(
         product.PetalColor,
         product.ImageUrl,
         product.IsSoldOut,
+        product.Occasions,
         product.Options.OrderBy(o => o.SortOrder).ThenBy(o => o.Id).Select(OptionDto.From).ToList());
 }
 
@@ -57,6 +59,7 @@ public record ProductAdminDto(
     int CategoryId,
     string CategoryName,
     DateOnly? LastImportDate,
+    List<string> Occasions,
     List<OptionAdminDto> Options)
 {
     public static ProductAdminDto From(Product product, DateOnly? lastImportDate) => new(
@@ -71,6 +74,7 @@ public record ProductAdminDto(
         product.CategoryId,
         product.Category.Name,
         lastImportDate,
+        product.Occasions,
         product.Options.OrderBy(o => o.SortOrder).ThenBy(o => o.Id).Select(OptionAdminDto.From).ToList());
 }
 
@@ -131,6 +135,10 @@ public class ProductRequest
     public bool IsSoldOut { get; set; }
 
     public bool IsHidden { get; set; }
+
+    /// <summary>Dịp hợp tặng, mỗi dịp nằm trong ShopRules.GiftOccasions.</summary>
+    [MaxLength(10)]
+    public List<string> Occasions { get; set; } = [];
 
     [Range(1, int.MaxValue, ErrorMessage = "Vui lòng chọn nhóm hoa.")]
     public int CategoryId { get; set; }

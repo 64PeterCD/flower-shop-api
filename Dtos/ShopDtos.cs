@@ -22,7 +22,12 @@ public record ShopDto(
     string[] Occasions,
     string[] Units,
     int MaxDaysAhead,
-    string? MapUrl)
+    string? MapUrl,
+    string? Highlights,
+    string? Policy,
+    decimal? GoogleRating,
+    int? GoogleReviewCount,
+    string[] GiftOccasions)
 {
     public static ShopDto From(ShopSettings shop) => new(
         shop.Name,
@@ -42,7 +47,12 @@ public record ShopDto(
         ShopRules.Occasions,
         ShopRules.Units,
         ShopRules.MaxDaysAhead,
-        shop.MapUrl);
+        shop.MapUrl,
+        shop.Highlights,
+        shop.Policy,
+        shop.GoogleRating,
+        shop.GoogleReviewCount,
+        ShopRules.GiftOccasions);
 }
 
 public class ShopRequest
@@ -71,6 +81,18 @@ public class ShopRequest
 
     [StringLength(500, ErrorMessage = "Link bản đồ tối đa 500 ký tự.")]
     public string? MapUrl { get; set; }
+
+    [StringLength(300, ErrorMessage = "Phần cam kết tối đa 300 ký tự.")]
+    public string? Highlights { get; set; }
+
+    [StringLength(6000, ErrorMessage = "Chính sách tối đa 6000 ký tự.")]
+    public string? Policy { get; set; }
+
+    [Range(1, 5, ErrorMessage = "Điểm đánh giá từ 1 đến 5.")]
+    public decimal? GoogleRating { get; set; }
+
+    [Range(0, 1_000_000, ErrorMessage = "Số đánh giá không hợp lệ.")]
+    public int? GoogleReviewCount { get; set; }
 
     /// <summary>Đường dẫn ảnh QR đã tải lên qua POST /api/uploads/image; để trống là bỏ QR.</summary>
     [StringLength(200)]

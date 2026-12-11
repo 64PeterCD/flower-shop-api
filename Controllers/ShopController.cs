@@ -49,6 +49,10 @@ public class ShopController(AppDbContext db, ImageStore images) : ControllerBase
         var oldLogo = shop.LogoUrl;
         shop.LogoUrl = logo;
         shop.MapUrl = map;
+        shop.Highlights = ShopRules.Clean(request.Highlights);
+        shop.Policy = ShopRules.Clean(request.Policy);
+        shop.GoogleRating = request.GoogleRating is { } rating ? Math.Round(rating, 1) : null;
+        shop.GoogleReviewCount = request.GoogleReviewCount;
         shop.PaymentQrUrl = qr;
         shop.PaymentInfo = ShopRules.Clean(request.PaymentInfo);
         shop.BankBin = bin;

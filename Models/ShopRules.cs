@@ -31,6 +31,9 @@ public static partial class ShopRules
         "Khác",
     ];
 
+    /// <summary>Dịp gắn được cho từng mẫu hoa (bỏ "Khác").</summary>
+    public static readonly string[] GiftOccasions = Occasions.Where(o => o != "Khác").ToArray();
+
     /// <summary>Cho phép giờ hẹn lùi vài phút: khách chọn giờ rồi mới điền xong thông tin.</summary>
     public static readonly TimeSpan LateSubmitGrace = TimeSpan.FromMinutes(10);
 
